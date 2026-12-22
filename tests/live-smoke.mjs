@@ -162,7 +162,7 @@ ok('zgadywanie PIN-u: po 10 błędnych próbach blokada na 15 minut', locked !==
 const film = await fetch(process.env.PAGE_URL + 'intro-v6.mp4', { method: 'HEAD' }).catch(() => null);
 ok('film startowy jest na stronie', !!film && film.ok && Number(film.headers.get('content-length')) > 300000, String(film?.headers.get('content-length')));
 
-const her = await Promise.all(['b_idle','f_idle','b_shufB','f_pointR'].map(n => fetch(process.env.PAGE_URL + `dealer/v1/${n}.webp`, { method: 'HEAD' }).then(r => r.ok).catch(() => false)));
+const her = await Promise.all(['b_idle','f_idle','b_shufB','f_pointR'].map(n => fetch(process.env.PAGE_URL + `dealer/v2/${n}.webp`, { method: 'HEAD' }).then(r => r.ok).catch(() => false)));
 ok('obrazy krupierki są na stronie', her.every(Boolean), String(her));
 const page = await fetch(process.env.PAGE_URL).then(r => r.text()).catch(e => String(e));
 ok('strona aplikacji się otwiera', page.includes('Kulas Poker'), process.env.PAGE_URL);

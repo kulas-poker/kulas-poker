@@ -83,7 +83,7 @@ def build(pn,out,W_=480,H_=480,spp=40):
     b.inputs['Subsurface Weight'].default_value=.22; b.inputs['Subsurface Radius'].default_value=(1,.35,.18); b.inputs['Subsurface Scale'].default_value=.09
     ln.new(node(ns,ln,'SUBTRACT',node(ns,ln,'MULTIPLY_ADD',nz.outputs['Fac'],.14,.38),node(ns,ln,'MULTIPLY',lip,.18)),b.inputs['Roughness']); b.inputs['Specular IOR Level'].default_value=.55
     bp=ns.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=.10; bp.inputs['Distance'].default_value=.01; vz=ns.new('ShaderNodeTexVoronoi'); vz.inputs['Scale'].default_value=55; ln.new(vec,vz.inputs['Vector']); ln.new(vz.outputs['Distance'],bp.inputs['Height']); ln.new(bp.outputs[0],b.inputs['Normal'])
-    body=mesh('body',[i for i in bodyF if not (rc[F[i]][:,2].max()<EZ-2.95 and armW[F[i]].max()<.35 and handW[F[i]].max()<.01)],pb,sub=2); body.data.materials.append(m)
+    body=mesh('body',[i for i in bodyF if not (rc[F[i]][:,2].max()<EZ-3.22 and armW[F[i]].max()<.35 and handW[F[i]].max()<.01)],pb,sub=2); body.data.materials.append(m)
     # ---- teeth stay hidden; eyes ----
     for s in 'lr':
         c=eyeC[s]; bpy.ops.mesh.primitive_uv_sphere_add(segments=48,ring_count=32,radius=eyeR*.985); o=bpy.context.object; o.location=toH(c); bpy.ops.object.shade_smooth()
@@ -177,7 +177,7 @@ def build(pn,out,W_=480,H_=480,spp=40):
     zt=rc[:,2]
     top=cloth('top',lambda f: armW[f].max()<.80 and handW[f].max()<.1 and zt[f].mean()<5.75 and zt[f].mean()>-.5,np.where(zt>EZ-2.8,.055,.10),3)
     m,ns,ln,b=mat('top'); vec,rx,ry,rz=rest(ns,ln); ax=node(ns,ln,'ABSOLUTE',rx); NL=EZ-2.66
-    nl=node(ns,ln,'SUBTRACT',node(ns,ln,'MULTIPLY_ADD',node(ns,ln,'POWER',node(ns,ln,'MINIMUM',ax,.80),2.0),.40,NL-.06),node(ns,ln,'MULTIPLY',node(ns,ln,'MAXIMUM',node(ns,ln,'SUBTRACT',ax,.78),0.0),.95)); above=node(ns,ln,'GREATER_THAN',rz,nl); strap=node(ns,ln,'LESS_THAN',node(ns,ln,'ABSOLUTE',node(ns,ln,'SUBTRACT',ax,node(ns,ln,'MULTIPLY_ADD',rz,-.07,.73+.07*EZ-.07*2.2))),.036)
+    nl=node(ns,ln,'SUBTRACT',node(ns,ln,'MULTIPLY_ADD',node(ns,ln,'POWER',node(ns,ln,'MINIMUM',ax,.80),1.15),.72,NL-.36),node(ns,ln,'MULTIPLY',node(ns,ln,'MAXIMUM',node(ns,ln,'SUBTRACT',ax,.78),0.0),.95)); above=node(ns,ln,'GREATER_THAN',rz,nl); strap=node(ns,ln,'LESS_THAN',node(ns,ln,'ABSOLUTE',node(ns,ln,'SUBTRACT',ax,node(ns,ln,'MULTIPLY_ADD',rz,-.07,.73+.07*EZ-.07*2.2))),.036)
     side_=node(ns,ln,'MULTIPLY',node(ns,ln,'GREATER_THAN',ax,1.06),node(ns,ln,'GREATER_THAN',rz,NL-.12)); cut=node(ns,ln,'MULTIPLY',above,node(ns,ln,'SUBTRACT',1.0,strap))
     b.inputs['Base Color'].default_value=(.014,.014,.017,1); b.inputs['Roughness'].default_value=.66; b.inputs['Sheen Weight'].default_value=.12; b.inputs['Sheen Roughness'].default_value=.4; b.inputs['Specular IOR Level'].default_value=.35
     w=ns.new('ShaderNodeTexNoise'); w.inputs['Scale'].default_value=1.6; w.inputs['Detail'].default_value=2; ln.new(vec,w.inputs['Vector']); bp=ns.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=.25; bp.inputs['Distance'].default_value=.10; ln.new(w.outputs['Fac'],bp.inputs['Height']); ln.new(bp.outputs[0],b.inputs['Normal'])

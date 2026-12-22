@@ -2,7 +2,7 @@
 // She stands behind the table: one layer (body) lies under the table, so its rail covers her, the other one (her hands) lies on the felt.
 // She shows whose turn it is, deals, shuffles, blinks and smiles. Frames are drawn only while something moves, so it costs little battery.
 (function(){
-const DIR='dealer/v1/', W=672, H=520, FY=150;      // FY: the hands layer keeps only the picture below this line
+const DIR='dealer/v2/', W=672, H=520, FY=150;      // FY: the hands layer keeps only the picture below this line
 const CHAIN={pointL:['pointL_1','pointL_2','pointL'],pointR:['pointR_1','pointR_2','pointR'],me:['me_1','me_2','me'],dealL:['dealL_1','dealL'],dealR:['dealR_1','dealR'],shuf:['shuf_1','shufA'],smile:['smile']};
 const BLINK={idle:'blink',smile:'blink',pointL:'pointL_b',pointR:'pointR_b',me:'me_b'};
 const NAMES=['idle','blink',...new Set(Object.values(CHAIN).flat()),'shufM','shufB','pointL_b','pointR_b','me_b'];
