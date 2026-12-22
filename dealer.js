@@ -2,7 +2,7 @@
 // She stands behind the table: one layer (body) lies under the table, so its rail covers her, the other one (her hands) lies on the felt.
 // She shows whose turn it is, deals, shuffles, blinks and smiles. Frames are drawn only while something moves, so it costs little battery.
 (function(){
-const DIR='dealer/v3/', W=672, H=520, FY=150;      // FY: the hands layer keeps only the picture below this line
+const DIR='dealer/v4/', W=672, H=576, FY=150;      // FY: the hands layer keeps only the picture below this line
 const CHAIN={pointL:['pointL_1','pointL_2','pointL'],pointR:['pointR_1','pointR_2','pointR'],me:['me_1','me_2','me'],dealL:['dealL_1','dealL'],dealR:['dealR_1','dealR'],shuf:['shuf_1','shufA'],smile:['smile'],wink:['wink_1','wink']};
 const BLINK={idle:'blink',smile:'blink',pointL:'pointL_b',pointR:'pointR_b',me:'me_b'};
 const NAMES=['idle','blink',...new Set(Object.values(CHAIN).flat()),'shufM','shufB','pointL_b','pointR_b','me_b'];
@@ -40,15 +40,16 @@ function mount(r){
   return back;
 }
 // dx: -1 (far left) .. 1 (far right), dy: 0 (level with her) .. 1 (the seat right in front of her, at the bottom)
-function point(dx,dy){ base=dy>.7&&Math.abs(dx)<.3?'me':dx>=0?'pointL':'pointR'; settle(); }   // "L" is her own left hand, on the right of the picture
-function rest(){ base='idle'; settle(); }
-function arms(){ base='idle'; if(!mode) go('idle'); }
+let pk='', ptT=0;   // she shows the player once, then folds her hands on the table again
+function point(dx,dy){ const k=Math.round(dx*20)+'/'+Math.round(dy*20); if(k===pk) return; pk=k; clearTimeout(ptT); ptT=setTimeout(()=>{ base='idle'; settle(); },still?1e6:2600); base=dy>.7&&Math.abs(dx)<.3?'me':dx>=0?'pointL':'pointR'; settle(); }   // "L" is her own left hand, on the right of the picture
+function rest(){ pk=''; clearTimeout(ptT); base='idle'; settle(); }
+function arms(){ pk=''; clearTimeout(ptT); base='idle'; if(!mode) go('idle'); }
 function look(){}
 function flick(right){ // one card thrown to the right or left side of the table
   if(!back||still||mode==='shuf') return; mode='deal'; go(right?'dealL':'dealR',45); queue.push({wait:40},{f:right?'dealL_1':'dealR_1',ms:60}); clearTimeout(backT); backT=setTimeout(()=>{ mode=''; settle(); },420); }
 function shuffling(on){ if(!back||still) return; clearTimeout(backT); if(on){ mode='shuf'; go('shuf'); } else { mode=''; settle(); } }
 function smile(ms=2600){ if(!back) return; clearTimeout(smT); const b=base; if(b==='idle'){ base='smile'; settle(); smT=setTimeout(()=>{ if(base==='smile') rest(); },ms); } }
 // a playful wink; afterwards she goes back to what she was doing
-function wink(){ if(!back||still||mode) return; clearTimeout(backT); mode='wink'; go('wink',70); queue.push({wait:330},{f:'wink_1',ms:90}); backT=setTimeout(()=>{ if(mode==='wink'){ mode=''; settle(); } },1500); }
+function wink(){ if(!back||still||mode) return; clearTimeout(backT); mode='wink'; go('wink',60); queue.push({wait:170},{f:'wink_1',ms:80},{f:'smile',ms:110}); backT=setTimeout(()=>{ if(mode==='wink'){ mode=''; settle(); } },1700); }
 window.KPDealer={mount,wink,look,point,rest,arms,flick,shuffling,smile,get el(){return back},get ready(){return ready},get pose(){return cur}};
 })();

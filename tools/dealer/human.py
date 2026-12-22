@@ -30,7 +30,7 @@ for n,w in (('eyes/$-eye-scale-incr',.62),('eyes/$-eye-height2-decr',.10),('eyes
 for n,w in (('hands/$-hand-fingers-length-incr',.35),('hands/$-hand-fingers-diameter-decr',.55),('hands/$-hand-scale-decr',.20),('armslegs/$-upperarm-fat-decr',.80),('armslegs/$-upperarm-scale-horiz-decr',.60),('armslegs/$-upperarm-scale-depth-decr',.60),('armslegs/$-upperarm-shoulder-muscle-decr',.85)): SHAPE+=both(n,w)
 SHAPE+=[('torso/torso-scale-horiz-decr',.35),('measure/measure-shoulder-dist-decr',.45),('measure/measure-waist-circ-decr',.5),('breast/breast-trans-up',1.2),('breast/breast-dist-decr',.8),('breast/breast-point-decr',.8),('breast/breast-volume-vert-up',.3),('breast/female-young-averagemuscle-averageweight-maxcup-maxfirmness',.62)]
 for n,w in SHAPE: V=V+target(n)*w
-EX={k:target('expression/units/caucasian/'+k) for k in ('eye-left-closure','eye-right-closure','mouth-corner-puller','mouth-part-later','mouth-open','eye-left-slit','eye-right-slit','mouth-elevation','eyebrows-left-up','eyebrows-right-up','eyebrows-left-down','eyebrows-right-down','eyebrows-left-inner-up','eyebrows-right-inner-up')}
+EX={k:target('expression/units/caucasian/'+k) for k in ('eye-left-closure','eye-right-closure','mouth-corner-puller','mouth-part-later','mouth-open','eye-left-slit','eye-right-slit','mouth-elevation','nose-right-elevation','eyebrows-left-up','eyebrows-right-up','eyebrows-left-down','eyebrows-right-down','eyebrows-left-inner-up','eyebrows-right-inner-up')}
 C=lambda v: np.stack([v[...,0],-v[...,2],v[...,1]],-1)     # to Blender axes (x, depth, up)
 # bust smoothing: a plain, even shape under the top
 _q=C(V); _r=C(V)[gv('helper-l-eye')].mean(0)[2]; _s=np.clip((-_q[:,1]-.70)/.25,0,1)*np.clip((_q[:,2]-(_r-4.7))/.4,0,1)*np.clip((_r-2.55-_q[:,2])/.3,0,1)*(np.abs(_q[:,0])<1.5)
@@ -42,7 +42,7 @@ _id=[i for i in np.where(_s>0)[0] if i in _nb]; _nl=[sorted(_nb[i]) for i in _id
 from scipy.sparse import csr_matrix
 _ro=[a for a,n in enumerate(_nl) for _ in n]; _co=[b for n in _nl for b in n]; _S=csr_matrix((np.concatenate([np.full(len(n),1/len(n)) for n in _nl]),(_ro,_co)),(len(_id),len(V)))
 _t=[np.argmin(np.where((_s>.5)&(_q[:,0]*k>.3),_q[:,1],9)) for k in (1,-1)]
-for _ in range(26): V[_id]+= .7*_s[_id][:,None]*(_S@V-V[_id])
+for _ in range(170): V[_id]+= .7*_s[_id][:,None]*(_S@V-V[_id])
 _m=np.zeros(len(V))
 for k in _t: _m=np.maximum(_m,np.clip((.62-np.linalg.norm(_q-_q[k],axis=1))/.35,0,1))
 for _ in range(160): V[_id]+= .8*_m[_id][:,None]*(_S@V-V[_id])
@@ -51,7 +51,7 @@ _q=C(V)
 for k in (1,-1):
     _c=min((i for i in _id if _s[i]>.6 and _q[i,0]*k>.3),key=lambda i: np.mean([np.linalg.norm(V[i]-V[j]) for j in _nb[i]])); _d=np.hypot(_q[:,0]-_q[_c,0],_q[:,2]-_q[_c,2]); _ok=np.zeros(len(V),bool); _ok[_id]=True
     _B=lambda x,z: np.stack([np.ones_like(x),x,z,x*x,z*z,x*z,x**3,z**3,x*x*z,x*z*z],1); _rg=_ok&(_d>.30)&(_d<.75)&(_q[:,1]<_q[_c,1]+.75); _co=np.linalg.lstsq(_B(_q[_rg,0]-_q[_c,0],_q[_rg,2]-_q[_c,2]),_q[_rg,1],rcond=None)[0]
-    _in=_ok&(_d<.52)&(_q[:,1]<_q[_c,1]+.6); _w=np.clip((.52-_d[_in])/.2,0,1); _y=_B(_q[_in,0]-_q[_c,0],_q[_in,2]-_q[_c,2])@_co; _q[_in,1]=_q[_in,1]*(1-_w)+_y*_w; _dx=_q[:,0]-_q[_c,0]+k*.04; _dz=_q[:,2]-_q[_c,2]; _q[:,1]-=np.where(_ok,.66*np.exp(-(_dx**2/.46**2+np.where(_dz>0,_dz**2/.62**2,_dz**2/.44**2))),0)
+    _in=_ok&(_d<.52)&(_q[:,1]<_q[_c,1]+.6); _w=np.clip((.52-_d[_in])/.2,0,1); _y=_B(_q[_in,0]-_q[_c,0],_q[_in,2]-_q[_c,2])@_co; _q[_in,1]=_q[_in,1]*(1-_w)+_y*_w; _dx=_q[:,0]-k*.60; _dz=_q[:,2]-(_r-3.20); _q[:,1]-=np.where(_ok,.62*np.exp(-(np.abs(_dx/.47)**2.3+np.where(_dz>0,np.abs(_dz/.62)**1.9,np.abs(_dz/.42)**2.3))),0)      # sits high, supported by the waistcoat
 V[:,2]=-_q[:,1]
 # ---- skeleton ----
 B=json.load(open(D+'rigs/standard/rig.default.json')); W=json.load(open(D+'rigs/standard/weights.default.json'))['weights']

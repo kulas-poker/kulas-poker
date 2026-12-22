@@ -67,20 +67,20 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-
 /* main split: table + chat */
 .main{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
 @media (min-width:860px){.main{flex-direction:row}}
-.room{--ft:26%;flex:1;min-height:0;min-width:0;position:relative;overflow-x:clip}
+.room{--ft:31%;flex:1;min-height:0;min-width:0;position:relative;overflow-x:clip}
 
 /* table */
-.felt{--rw:clamp(12px,2.8vw,22px);position:absolute;inset:var(--ft) 9% 11%;border-radius:50%;border:var(--rw) solid transparent;
+.felt{--rw:clamp(12px,2.8vw,22px);position:absolute;inset:var(--ft) 9% 9%;border-radius:50%;border:var(--rw) solid transparent;
   background:
     url(img/felt.webp) 0 0/192px padding-box,
     radial-gradient(ellipse at 50% 34%,#2f9a60 0%,#1d7445 52%,#0f4a2a 100%) padding-box,
     radial-gradient(ellipse at 50% 8%,#4a4a4f 0%,#1c1c1f 35%,#09090a 70%,#000 100%) border-box;
   box-shadow:0 0 0 1px #000,0 20px 44px rgba(0,0,0,.65),inset 0 0 0 2px rgba(0,0,0,.6),inset 0 0 44px rgba(0,0,0,.5)}
 .felt::before{content:"";position:absolute;inset:calc(var(--rw) / -2);border-radius:50%;border:1.5px dashed rgba(190,190,195,.38);pointer-events:none}
-.felt i{position:absolute;left:0;right:0;top:73%;text-align:center;font:800 clamp(11px,2.4vw,18px)/1 Georgia,serif;letter-spacing:.24em;text-indent:.24em;color:rgba(236,200,112,.42);text-shadow:0 -1px 0 rgba(0,0,0,.4)}
+.felt i{position:absolute;left:0;right:0;top:75%;text-align:center;font:800 clamp(11px,2.4vw,18px)/1 Georgia,serif;letter-spacing:.24em;text-indent:.24em;word-spacing:clamp(74px,9vw,110px);color:rgba(236,200,112,.42);text-shadow:0 -1px 0 rgba(0,0,0,.4)}
 @media (max-height:700px){.felt i{display:none}}
 .felt::after{content:"";box-sizing:border-box;position:absolute;inset:7%;border-radius:50%;border:1px solid rgba(255,255,255,.18)}
-.center{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:8px;width:min(78%,420px);text-align:center;z-index:8;pointer-events:none}
+.center{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:8px;width:min(78%,420px);text-align:center;z-index:8;pointer-events:none}
 /* the cards in the middle are always on top: nothing on the table may cover them */
 .center button,.center a,.center .card{pointer-events:auto}
 .board{display:flex;gap:5px;justify-content:center}
@@ -663,10 +663,10 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-
 .install-steps .ico{display:inline-flex;vertical-align:-5px;width:22px;height:22px;border-radius:5px;background:rgba(255,255,255,.12);align-items:center;justify-content:center}
 .install-steps .ico svg{width:16px;height:16px}
 .install-note{font-size:13px!important}
-.shuffler{position:absolute;left:50%;top:39%;width:min(96%,400px);height:250px;transform:translate(-50%,-50%);z-index:5;pointer-events:none;transition:opacity .25s,transform .25s}
+.shuffler{position:absolute;left:50%;top:47%;width:min(96%,400px);height:250px;transform:translate(-50%,-50%);z-index:5;pointer-events:none;transition:opacity .25s,transform .25s}
 .shuffler.out{opacity:0;transform:translate(-50%,-70%) scale(.8)}
 /* the dealer stands behind the table: her body lies under it (the rail covers her), her hands on the felt */
-.dealer-her{--dw:min(56vw,var(--dmax,220px),360px);position:absolute;left:50%;top:calc(var(--ft) - var(--dw)*.565 + 3px);width:var(--dw);height:auto;transform:translateX(-50%);pointer-events:none;opacity:0;transition:opacity .5s}
+.dealer-her{--dw:min(56vw,var(--dmax,220px),360px);position:absolute;left:50%;top:calc(var(--ft) - var(--dw)*.667 + 3px);width:var(--dw);height:auto;transform:translateX(-50%);pointer-events:none;opacity:0;transition:opacity .5s}
 .dealer-her.on{opacity:1}
 .d-front{margin-top:calc(var(--dw)*150/672);filter:drop-shadow(0 5px 5px rgba(0,0,0,.5))}
 @keyframes fly{from{transform:translate(var(--fx),var(--fy)) rotate(-25deg) scale(.5);opacity:0}30%{opacity:1}}
