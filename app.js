@@ -302,19 +302,12 @@ function scheduleHl(h){
 function layout(s){
   const players=s.players, N=players.length, myIdx=players.findIndex(p=>p.id===me);
   const room=$('room'), W=Math.max(room.clientWidth,200), H=Math.max(room.clientHeight,200);
-  const rx=Math.min(45, 50-(60/W)*100*0.9), ry=Math.min(37, 44-(60/H)*100);
+  const rx=Math.min(45, 50-(60/W)*100*0.9), ry=Math.min(43, 50-(60/H)*100);
   const pos={};
   players.forEach((p,i)=>{
-    // I sit at the bottom, the others go round clockwise; the top of the table belongs to the dealer
-    const rel=myIdx>=0?(i-myIdx+N)%N:i, M=N-1, left=Math.ceil(M/2), gap=.62, span=Math.PI-gap;
-    let off=0; if(rel>0){ if(rel<=left) off=span*(rel/(left+(left>2?0:.45))); else {const r=M-left, k=N-rel; off=-span*(k/(r+(r>2?0:.45)))} }
-    let ang=Math.PI/2+off;
-    const r=rel<=left?left:M-left, k=rel<=left?rel:N-rel;
-    if(rel>0&&r>=3){ // three or four people on one side: spaced evenly from bottom to top, so nobody sits on anybody
-      const y=r>=4?82-61*(k-1)/(r-1):78-54*(k-1)/(r-1), sn=Math.max(-.97,Math.min(.97,(y-CENTER.y)/ry)), cs=Math.max(.62,Math.sqrt(1-sn*sn));
-      pos[p.id]={x:50+(rel<=left?-1:1)*rx*cs,y,bx:50+(rel<=left?-1:1)*rx*.55*cs,by:CENTER.y+(y-CENTER.y)*.58}; return;
-    }
-    pos[p.id]={x:50+rx*Math.cos(ang),y:CENTER.y+ry*Math.sin(ang),bx:50+rx*0.58*Math.cos(ang),by:CENTER.y+ry*0.58*Math.sin(ang)};
+    const rel=myIdx>=0?(i-myIdx+N)%N:i;
+    const ang=Math.PI/2+rel*2*Math.PI/Math.max(N,2);
+    pos[p.id]={x:50+rx*Math.cos(ang),y:50+ry*Math.sin(ang),bx:50+rx*0.58*Math.cos(ang),by:50+ry*0.58*Math.sin(ang)};
   });
   return {pos,W,H};
 }
@@ -325,8 +318,6 @@ function renderTable(s){
   const phone=innerWidth<=560, full=phone?440:540, few=players.length<=3?40:0;
   $('room').classList.toggle('crowd',players.length>=7);
   $('room').style.setProperty('--ss',Math.max(.6,Math.min(1,(H+few)/full)).toFixed(3));
-  // the dealer stands as tall as the room above the table allows (on a wide screen also over the empty top bar)
-  $('room').style.setProperty('--dmax',Math.round((H*.31+(innerWidth>=1100?34:innerWidth>=800?16:7))/.627)+'px');
   let html='';
   const rev=h&&revealing(h);
   const winIds=new Set(h&&h.result&&!rev?h.result.winners.map(w=>w.id):[]);
@@ -347,7 +338,7 @@ function renderTable(s){
     if(tag && !tag.startsWith('<')) tag=`<span class="tag">${tag}</span>`;
     if(shown && !(h.result&&h.result.showdown)) tag=`<span class="tag hand">pokazuje</span>`;
     let hole='';
-    const flyAttr=(ci)=>{const d=dealDelay(p.id,ci); return d!==null&&d>-520?` fly" style="--fx:${((HANDS.x-x)/100*W).toFixed(0)}px;--fy:${((HANDS.y-y)/100*H).toFixed(0)}px;animation-delay:${Math.round(d)}ms`:''};
+    const flyAttr=(ci)=>{const d=dealDelay(p.id,ci); return d!==null&&d>-520?` fly" style="--fx:${((CENTER.x-x)/100*W).toFixed(0)}px;--fy:${((CENTER.y-y)/100*H).toFixed(0)}px;animation-delay:${Math.round(d)}ms`:''};
     if(st && (!st.folded || shown)){
       const show = isMe || ((shown || (h.result&&h.result.showdown)) && !rev);
       const hs=show?hlCards(h):null;
@@ -396,7 +387,6 @@ function renderTable(s){
   $('center').innerHTML=c;
   if(keepBoardClear()) placeFelt(L);
   updatePending();
-  dealerFollow(s,L);
 }
 // nothing may sit on the cards in the middle: a seat that would touch them (picture, name, clock, cards) moves away
 function boardZone(){
@@ -550,10 +540,9 @@ function playShuffle(no){
   const room=$('room'); room.querySelectorAll('.shuffler').forEach(x=>x.remove());
   const el=document.createElement('canvas'); el.className='shuffler'; el.dataset.routine=((no||0)%KPShuffle.count)+1; room.appendChild(el); room.classList.add('shuffling');
   const draw=KPShuffle.player(el,{scale:Math.min(el.clientWidth/6.6,64)}), t0=performance.now();
-  if(window.KPDealer) KPDealer.shuffling(true);
   const step=now=>{ if(!el.isConnected) return; const t=(now-t0)/(SHUF_MS-120); draw(no||0,Math.max(0,Math.min(1,t))); if(t<1) requestAnimationFrame(step) };
   requestAnimationFrame(step);
-  setTimeout(()=>{el.classList.add('out');if(window.KPDealer)KPDealer.shuffling(false)},SHUF_MS-60);
+  setTimeout(()=>{el.classList.add('out')},SHUF_MS-60);
   setTimeout(()=>{el.remove();if(!room.querySelector('.shuffler'))room.classList.remove('shuffling')},SHUF_MS+260);
 }
 
@@ -566,14 +555,8 @@ function flyChips(from,to,amount,delay=0){
   setTimeout(()=>{requestAnimationFrame(()=>{el.style.left=to.x+'%';el.style.top=to.y+'%';el.style.opacity='0'})},delay+20);
   setTimeout(()=>el.remove(),delay+900);
 }
-const CENTER={x:50,y:57}, HANDS={x:50,y:38};               // the pot; the dealer's hands
+const CENTER={x:50,y:54};               // the pot; cards are dealt from here
 function dealLeft(){return dealPlan&&state&&state.hand&&dealPlan.no===state.hand.no?Math.max(0,dealPlan.start+(2*dealPlan.seq.length-1)*DEAL_STEP+520-Date.now()):0}
-// the dealer looks at the player whose turn it is and shows them with her hand; while dealing she watches the cards
-function dealerFollow(s,L){
-  if(!window.KPDealer) return; KPDealer.mount($('room'));
-  const h=s.hand; if(dealLeft()>0){KPDealer.arms();return}
-  if(h&&handActive(s)&&h.toAct&&L.pos[h.toAct]){const p=L.pos[h.toAct]; KPDealer.point((p.x-50)/45,(p.y-15)/80)} else KPDealer.rest();
-}
 
 // flop: three cards face down one after another, turned over together a second later; turn and river the same
 function startBoardAnim(h,from,hide){
@@ -584,7 +567,7 @@ function startBoardAnim(h,from,hide){
     g.forEach((i,k)=>{cards[i]={landAt:t+k*300}});
     const flipAt=t+(g.length-1)*300+1000;
     g.forEach(i=>cards[i].flipAt=flipAt);
-    g.forEach((i,k)=>setTimeout(()=>{SFX.deal(1,0);if(window.KPDealer){KPDealer.look((i-2)*.25,.4);KPDealer.flick(i>=2)}},t+k*300-now));
+    g.forEach((i,k)=>setTimeout(()=>{SFX.deal(1,0)},t+k*300-now));
     setTimeout(()=>{SFX.flip();render()},flipAt-now);
     t=flipAt+700;
   });
@@ -604,125 +587,7 @@ async function keepAwake(){
 }
 document.addEventListener('visibilitychange',keepAwake); setInterval(keepAwake,10000);
 document.addEventListener('pointerdown',keepAwake,{passive:true});
-function onStateChange(prev,next){ onStateChangeFx(prev,next); try{dealerVoice(prev,next)}catch(_){} }
-// ---------- the dealer's voice: recorded clips of a natural Polish voice, put together into sentences ----------
-// voice/map.json says where each phrase is; every name has its own small file, loaded only for people at this table.
-// When a clip is missing (or the browser cannot play it) the phone's own Polish voice says the sentence instead.
-const VOICE={on:true,v:null,q:0,map:null,buf:{},at:0,src:[],hook:null};
-try{VOICE.on=localStorage.getItem('kp-voice')!=='0'}catch(_){}
-const HAS_TTS='speechSynthesis' in window&&typeof SpeechSynthesisUtterance!=='undefined';
-function pickVoice(){
-  if(!HAS_TTS) return;
-  const vs=speechSynthesis.getVoices().filter(v=>/^pl/i.test(v.lang));
-  const sc=v=>(/zosia|ewa|paulina|agnieszka|maja|zofia|natalia|alicja|female|kobiet/i.test(v.name)?5:0)-(/krzysztof|jacek|marek|adam|\bjan\b|\bmale\b|mężczy/i.test(v.name)?8:0)
-    +(/enhanced|premium|natural|neural|online|wavenet|rozszerz|ulepsz/i.test(v.name)?3:0)+(/google/i.test(v.name)?2:0);
-  VOICE.v=vs.sort((a,b)=>sc(b)-sc(a))[0]||null;
-}
-if(HAS_TTS){pickVoice();try{speechSynthesis.addEventListener('voiceschanged',pickVoice)}catch(_){}}
-const slug=n=>n.toLowerCase().replace(/[ąćęłńóśźż]/g,c=>({'ą':'a','ć':'c','ę':'e','ł':'l','ń':'n','ó':'o','ś':'s','ź':'z','ż':'z'}[c]));
-let voiceMapP=null;
-function voiceMap(){return voiceMapP||(voiceMapP=fetch('voice/map.json').then(r=>r.ok?r.json():null).then(m=>VOICE.map=m).catch(()=>null))}
-function voiceBuf(file){ // a decoded clip file (null when it cannot be loaded)
-  if(VOICE.buf[file]===undefined){
-    const c=ac(); if(!c) return Promise.resolve(null);
-    VOICE.buf[file]=fetch('voice/'+file+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(a=>new Promise((ok,no)=>{const p=c.decodeAudioData(a,ok,no);if(p&&p.catch)p.catch(no)})).catch(()=>{delete VOICE.buf[file];return null});
-  }
-  return VOICE.buf[file];
-}
-function voiceWarm(){ // get the clips ready before they are needed
-  if(!VOICE.on||muted||!actx) return;
-  voiceMap().then(m=>{if(!m) return; voiceBuf('base');voiceBuf('num');(state?state.players:[]).forEach(p=>{const n=slug(p.name.split(' ')[0]);voiceBuf('n-'+(m.names[n]?n:'gracz'))})});
-}
-// "Kuba stawia 150" → the clips to play one after another; null when something has no recording
-function voiceClips(text){
-  const m=VOICE.map; if(!m) return null;
-  const out=[]; let p=0; const letter=/\p{L}/u, bases=voiceClips.keys||(voiceClips.keys=Object.keys(m.base).sort((a,b)=>b.length-a.length));
-  const fits=(k,at)=>text.startsWith(k,at)&&!(letter.test(k[k.length-1])&&letter.test(text[at+k.length]||''));
-  while(p<text.length){
-    if(/[\s.,!·]/.test(text[p])){p++;continue}
-    const num=/^\d+/.exec(text.slice(p));
-    if(num){const n=+num[0], th=Math.floor(n/1000)*1000, r=Math.floor(n%1000/5)*5; if(th>9000) return null; if(th) out.push(['num',m.num[th]]); if(r) out.push(['num',m.num[r]]); p+=num[0].length; out.gap=1; continue}
-    const k=bases.find(k=>fits(k,p)); if(k){out.push(['base',m.base[k]]);p+=k.length;continue}
-    const w=/^[\p{L}-]+(?: \p{Lu}\.)?/u.exec(text.slice(p)); if(!w) return null;
-    let n=slug(w[0].split(' ')[0]); if(!m.names[n]) n='gracz'; p+=w[0].length;
-    const sfx=Object.keys(m.names[n]).sort((a,b)=>b.length-a.length).find(k=>k===''||fits(k,p)); out.push(['n-'+n,m.names[n][sfx]]); p+=sfx.length;
-  }
-  return out.length?out:null;
-}
-function voiceStop(){VOICE.src.forEach(s=>{try{s.stop()}catch(_){}});VOICE.src=[];VOICE.at=0;if(HAS_TTS)speechSynthesis.cancel();VOICE.q=0}
-async function voicePlay(text){
-  await voiceMap(); const cs=voiceClips(text), c=actx; if(!cs||!c||c.state!=='running') return false;
-  const bufs=await Promise.race([Promise.all(cs.map(x=>voiceBuf(x[0]))),sleep(1800).then(()=>null)]); if(!bufs||bufs.some(b=>!b)) return false;
-  if(!VOICE.on||muted||document.hidden) return true;
-  if(VOICE.at-c.currentTime>4.5) voiceStop();                    // never fall far behind the game
-  let t=Math.max(c.currentTime+.02,VOICE.at+.10);
-  cs.forEach((x,i)=>{const s=c.createBufferSource(), g=c.createGain(); s.buffer=bufs[i]; g.gain.value=1.15; s.connect(g).connect(c.destination); s.start(t,Math.max(0,x[1][0]-.02),x[1][1]+.06); t+=x[1][1]+.015; VOICE.src.push(s); s.onended=()=>{VOICE.src=VOICE.src.filter(y=>y!==s)}});
-  VOICE.at=t; return true;
-}
-function sayPhone(text){
-  if(!HAS_TTS) return;
-  if(VOICE.q>3){speechSynthesis.cancel();VOICE.q=0}
-  const u=new SpeechSynthesisUtterance(text); u.lang='pl-PL'; if(VOICE.v) u.voice=VOICE.v; u.rate=0.95; u.volume=0.8;
-  VOICE.q++; u.onend=u.onerror=()=>{VOICE.q=Math.max(0,VOICE.q-1)}; speechSynthesis.speak(u);
-}
-let sayChain=Promise.resolve();
-function say(text,delay=0){
-  if(!VOICE.on||muted||!text) return;
-  setTimeout(()=>{
-    if(!VOICE.on||muted||document.hidden) return;
-    if(VOICE.hook){VOICE.hook(text);return}                       // automated tests listen here
-    sayChain=sayChain.then(()=>voicePlay(text)).then(ok=>{if(!ok)sayPhone(text)}).catch(()=>{});
-  },Math.max(0,delay));
-}
-// what the dealer says for one line of the table log ("Kuba: stawia 100" → "Kuba stawia 100"); my own moves without my name
-function voiceLine(line){
-  const myFirst=mySeat()?nm(state,me):'';
-  let m;
-  if((m=line.match(/^(.+?): czeka$/))) return m[1]===myFirst?'Czek':`${m[1]}, czek`;
-  if((m=line.match(/^(.+?): pas/))) return m[1]===myFirst?'Pas':`${m[1]} pasuje`;
-  if((m=line.match(/^(.+?): sprawdza (\d+)$/))) return m[1]===myFirst?`Sprawdzasz ${m[2]}`:`${m[1]} sprawdza ${m[2]}`;
-  if((m=line.match(/^(.+?): stawia (\d+)$/))) return m[1]===myFirst?`Stawiasz ${m[2]}`:`${m[1]} stawia ${m[2]}`;
-  if((m=line.match(/^(.+?): podbija do (\d+)$/))) return m[1]===myFirst?`Podbijasz do ${m[2]}`:`${m[1]} podbija do ${m[2]}`;
-  if((m=line.match(/^(.+?): all-in (\d+)$/))) return m[1]===myFirst?`Ol-in! ${m[2]}`:`${m[1]}, ol-in! ${m[2]}`;
-  if((m=line.match(/^(.+?): czas minął/))) return m[1]===myFirst?'Twój czas minął':`${m[1]}, czas minął`;
-  if((m=line.match(/^(.+?) zgarnia (\d+)/))) return m[1]===myFirst?`Zgarniasz pulę, ${m[2]}`:`${m[1]} zgarnia pulę, ${m[2]}`;
-  if((m=line.match(/^(.+?) wygrywa (\d+) · (.+)$/))) return (m[1]===myFirst?`Wygrywasz ${m[2]}! `:`${m[1]} wygrywa ${m[2]}. `)+m[3].replace(/:/g,',');
-  return '';
-}
-function tieLine(wins){
-  const myFirst=mySeat()?nm(state,me):'';
-  const who=w=>w[1]===myFirst?'Ty':w[1];
-  const names=wins.map(who), list=names.length>1?names.slice(0,-1).join(', ')+' i '+names[names.length-1]:names[0];
-  const same=wins.every(w=>w[2]===wins[0][2]);
-  const amounts=same?`po ${wins[0][2]} żetonów`:wins.map(w=>`${who(w)} ${w[2]}`).join(', ')+' żetonów';
-  return `Remis! Podział puli. ${list}, ${amounts}. ${wins[0][3].replace(/:/g,',')}`;
-}
-// new lines in the table log since the last state (the log keeps the last 80 lines, so the start may have been cut)
-function newLogLines(a,b){
-  a=a||[]; b=b||[];
-  for(let d=0;d<=a.length;d++){const rest=a.length-d; if(rest>b.length) continue; let same=true; for(let i=0;i<rest;i++) if(a[d+i]!==b[i]){same=false;break} if(same) return b.slice(rest)}
-  return [];
-}
-function dealerVoice(prev,next){
-  if(!prev||tut) return;
-  const added=newLogLines(prev.log,next.log); if(!added.length||added.length>6) return;  // a big jump = reconnect, stay quiet
-  const nh=next.hand, ph=prev.hand;
-  const revealWait=boardAnim&&nh&&boardAnim.no===nh.no?boardAnim.end-Date.now()+350:500;
-  // a tie: two or more players win with the same hand → "Remis! Podział puli…"
-  const wins=added.map(l=>l.match(/^(.+?) wygrywa (\d+) · (.+)$/)).filter(Boolean);
-  const tie=wins.length>1&&!!(nh&&nh.result?nh.result.tie:wins.every(w=>w[3]===wins[0][3]));
-  for(const line of added){
-    if(tie&&/ wygrywa \d+ · /.test(line)) continue;
-    const t=voiceLine(line); if(!t) continue;
-    const win=/ wygrywa | zgarnia /.test(line);
-    say(t,win?revealWait:0);
-  }
-  if(tie) say(tieLine(wins),revealWait);
-  if(nh&&ph&&ph.no===nh.no){const nb=(nh.board||[]).length,pb=(ph.board||[]).length;
-    if(nb>pb&&!nh.result) say(nb===3?'Flop':nb===4?'Tern':'Riwer',150)}
-  if(nh&&!nh.result&&nh.toAct===me&&(!ph||ph.no!==nh.no||ph.toAct!==me)) say('Twoja kolej',!ph||ph.no!==nh.no?dealLeft()+200:250);
-}
-function onStateChangeFx(prev,next){
+function onStateChange(prev,next){
   const ph=prev&&prev.hand, nh=next.hand;
   if(!nh) return;
   const L=layout(next), pos=id=>{const p=L.pos[id]; const f=feltPos[id]; return p?(f?{x:f.ax,y:f.ay,bx:f.bx,by:f.by}:p):null};
@@ -735,7 +600,6 @@ function onStateChangeFx(prev,next){
       dealPlan={no:nh.no,start:Date.now()+(reduce?0:SHUF_MS),seq};
       if(!reduce){playShuffle(nh.no);SFX.shuffle(nh.no);SFX.deal(n*2,SHUF_MS/1000+.25,DEAL_STEP/1000)}
       const dealEnd=(reduce?0:SHUF_MS)+(2*n-1)*DEAL_STEP+520;
-      if(!reduce&&window.KPDealer) for(let k=0;k<2*n;k++){const p=L.pos[seq[k%n]]; setTimeout(()=>{if(p){KPDealer.look((p.x-50)/45,(p.y-15)/80);KPDealer.flick(p.x>=50)}},SHUF_MS+k*DEAL_STEP-40)}
       setTimeout(()=>{lastBarKey='';render()},dealEnd+40);
       if(nh.toAct===me) setTimeout(()=>{SFX.turn();buzz()},dealEnd+150);
     }
@@ -746,7 +610,6 @@ function onStateChangeFx(prev,next){
   nh.order.forEach(id=>{
     const a=ph.st[id], b=nh.st[id], p=pos(id); if(!a||!b||!p) return;
     if(b.total>a.total){const delta=b.total-a.total; flyChips({x:p.x,y:p.y},b.bet>0?{x:p.bx,y:p.by}:CENTER,delta); chipSound++}
-    if(b.allIn&&!a.allIn&&window.KPDealer) setTimeout(()=>KPDealer.wink(),350);      // all-in: she winks
     if(b.folded&&!a.folded) SFX.fold();
     else if(nh.last&&nh.last[id]==='czeka'&&(!ph.last||ph.last[id]!=='czeka')) SFX.check();
   });
@@ -765,7 +628,6 @@ function onStateChangeFx(prev,next){
     nh.result.winners.forEach((w,i)=>{const p=pos(w.id); if(p) flyChips(CENTER,{x:p.x,y:p.y},w.amount,wait+700+i*150)});
     if(nh.result.refund){const p=pos(nh.result.refund.id); if(p) flyChips(CENTER,{x:p.x,y:p.y},nh.result.refund.amount,wait+300)}
     const iWon=nh.result.winners.some(w=>w.id===me), iPlayed=!!nh.st[me];
-    setTimeout(()=>{if(window.KPDealer){if(iWon)KPDealer.wink();else KPDealer.smile()}},wait+500);
     setTimeout(()=>{iWon?SFX.win():(iPlayed?SFX.lose():SFX.chip(3))},wait+650);
   }
   if(nh.toAct===me&&ph.toAct!==me){SFX.turn();buzz()}
@@ -1024,9 +886,9 @@ document.addEventListener('click',async e=>{
 document.addEventListener('input',e=>{if(e.target.id==='betInput'){betAmt=Math.max(0,Math.floor(+e.target.value||0));betChips=null;updateBetUI()}});
 document.addEventListener('keydown',e=>{if(e.target.id==='betInput'&&e.key==='Enter'){e.preventDefault();const b=document.querySelector('[data-a="bet"]');if(b)b.click()}});
 $('fab').onclick=()=>setChat(true);
-$('btnMute').onclick=()=>{muted=!muted;if(muted)voiceStop();try{localStorage.setItem('ns-mute',muted?'1':'0')}catch(_){}setMuteUI();if(!muted){ac();setTimeout(()=>SFX.chip(2),30)}};
+$('btnMute').onclick=()=>{muted=!muted;try{localStorage.setItem('ns-mute',muted?'1':'0')}catch(_){}setMuteUI();if(!muted){ac();setTimeout(()=>SFX.chip(2),30)}};
 setMuteUI();
-document.addEventListener('pointerdown',()=>{ac();voiceWarm()},{passive:true});
+document.addEventListener('pointerdown',()=>{ac()},{passive:true});
 setInterval(tickTimer,250);
 $('chatClose').onclick=()=>setChat(false);
 $('emojiBtn').onclick=()=>openPicker(typeof pickerTab==='number'?pickerTab:0);
@@ -1175,10 +1037,6 @@ async function openInstall(){
 document.addEventListener('click',e=>{if(e.target.closest('[data-install]'))openInstall()});
 addEventListener('appinstalled',()=>{updateInstallButtons();$('installBox').hidden=true});
 updateInstallButtons();
-function setVoiceUI(){const b=$('voiceBtn');if(!b)return;b.textContent=`🎙 Głos krupierki: ${VOICE.on?'włączony':'wyłączony'}`}
-$('voiceBtn').onclick=()=>{VOICE.on=!VOICE.on;try{localStorage.setItem('kp-voice',VOICE.on?'1':'0')}catch(_){}setVoiceUI();
-  if(VOICE.on){if(muted)toast('Głos krupierki włączony, ale dźwięki są wyciszone (🔇 na górze).');else say('Dzień dobry, zaczynamy grę.')}else voiceStop()};
-setVoiceUI();
 // owner: the end of the evening. Results go to the history and the ranking, everybody gets up from the table
 $('closeBtn').onclick=()=>{$('closeBtn').hidden=true;$('closeConfirm').hidden=false};
 $('closeConfirm').onclick=async()=>{
@@ -1422,7 +1280,7 @@ function onServerState(st){
   const prev=state?viewState():null; state=st;
   if(prev) {try{onStateChange(prev,viewState())}catch(_){}}
   render();
-  if(prev&&prev.gameStart&&st&&!st.gameStart&&(prev.gameHands||0)>0){toast(st.players.length?'Gra zakończona. Rozliczenie: kto komu przelewa.':'Stół został zamknięty. Wyniki są zapisane w rankingu.');if(!st.players.length)say('Dziękuję za grę',400);setTimeout(openGamesHistory,600)}
+  if(prev&&prev.gameStart&&st&&!st.gameStart&&(prev.gameHands||0)>0){toast(st.players.length?'Gra zakończona. Rozliczenie: kto komu przelewa.':'Stół został zamknięty. Wyniki są zapisane w rankingu.');setTimeout(openGamesHistory,600)}
   if(st&&st.hand&&st.hand.st&&st.hand.st[me]&&(!myHole||myHole.hand_no!==st.hand.no)) loadMyCards(st.hand.no);
 }
 let cardsLoading=0;

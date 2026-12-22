@@ -116,8 +116,7 @@ async function run(width,height,label){
   ok(pre+'nowe rozdanie startuje',await ev(`viewState().hand.no===${no}+1`));
   ok(pre+'animacja tasowania widoczna',await ev(`!!document.querySelector('.shuffler')`));
   ok(pre+'tasowanie: jeden z 20 układów, obraz nie jest pusty',await ev(`(()=>{const c=document.querySelector('.shuffler');const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=3;i<d.length;i+=40)if(d[i]>200)n++;return +c.dataset.routine>=1&&+c.dataset.routine<=20&&n>20})()`));
-  ok(pre+'krupierka stoi za stołem (stół ją zasłania, ręce na suknie)',await ev(`(()=>{const k=[...document.querySelector('#room').children],i=c=>k.findIndex(e=>e.classList.contains(c));return i('d-back')>=0&&i('d-back')<i('felt')&&i('felt')<i('d-front')&&KPDealer.el.getContext('2d').getImageData(336,150,1,1).data[3]===255})()`));
-  ok(pre+'krupierka tasuje',await ev(`/^shuf/.test(KPDealer.pose)`));
+  ok(pre+'bez krupierki i bez głosu',await ev(`!document.querySelector('.dealer-her')&&!document.getElementById('voiceBtn')&&typeof KPDealer==='undefined'&&typeof VOICE==='undefined'`));
   ok(pre+'rozdawanie od gracza po lewej rozdającego, po 1 karcie w 2 kółkach',await ev(`(()=>{const h=viewState().hand,n=h.order.length,seq=dealPlan.seq;
     if(seq[0]!==h.order[(h.order.indexOf(h.dealer)+1)%n]) return false;
     const t=[];for(let c=0;c<2;c++)seq.forEach(id=>t.push(dealDelay(id,c)));return t.every((v,i)=>i===0||v>t[i-1])})()`));
@@ -221,28 +220,6 @@ async function run(width,height,label){
   let steps=0;for(;steps<20;steps++){const nx=await p.$('[data-tut="next"]');if(!nx)break;await nx.click();await p.waitForTimeout(60)}
   await p.click('[data-tut="end"]');await p.waitForTimeout(200);
   ok(pre+'samouczek przechodzi wszystkie kroki',steps===14&&await ev('tut===null'),`kroków ${steps+1}`);
-  // the dealer winks and goes back to work
-  ok(pre+'krupierka puszcza oko i wraca do pracy',await ev(`new Promise(async r=>{for(let i=0;i<80&&!KPDealer.ready;i++)await new Promise(q=>setTimeout(q,100));KPDealer.shuffling(false);KPDealer.rest();await new Promise(q=>setTimeout(q,900));KPDealer.wink();let saw=false;for(let i=0;i<60;i++){await new Promise(q=>setTimeout(q,20));if(KPDealer.pose==='wink')saw=true}await new Promise(q=>setTimeout(q,1300));r(saw&&!/^wink/.test(KPDealer.pose))})`));
-  // dealer voice: catch what she would say
-  await ev('startDemo()');await p.waitForTimeout(300);
-  await ev(`window.__said=[];VOICE.on=true;muted=false;VOICE.hook=t=>__said.push(t)`);
-  await botsUntilMe();
-  const toCallMe=await ev(`viewState().hand.currentBet-viewState().hand.st[me].bet`);
-  await p.click(toCallMe>0?'[data-a="call"]':'[data-a="check"]');await p.waitForTimeout(250);
-  ok(pre+'krupierka mówi mój ruch bez imienia',await ev(`__said.some(t=>t==='Czek'||/^Sprawdzasz \\d+$/.test(t))`),await ev('__said.join(" | ")'));
-  await ev(`mutate((s,now)=>{const h=s.hand,id=h.toAct;return act(s,id,'raise',h.currentBet+h.minRaise+40,now)})`);await p.waitForTimeout(250);
-  ok(pre+'krupierka mówi imię i kwotę innego gracza',await ev(`__said.some(t=>/^(Kuba|Marta|Tomek|Ania) (stawia|podbija do) \\d+$/.test(t))`),await ev('__said.join(" | ")'));
-  await ev(`mutate((s,now)=>{let g=0;while(handActive(s)&&g++<40){const h=s.hand,id=h.toAct;act(s,id,'fold',0,now)}return true})`);await p.waitForTimeout(1500);
-  ok(pre+'krupierka ogłasza zwycięzcę',await ev(`__said.some(t=>/(wygrywa|zgarnia|Wygrywasz|Zgarniasz)/.test(t))`),await ev('__said.join(" | ")'));
-  ok(pre+'remis: krupierka mówi remis, podział i ilość żetonów',await ev(`(()=>{const w=[['','Kuba','60','Para, asy'],['','Marta','60','Para, asy']];const a=tieLine(w);const b=tieLine([['','Kuba','65','Strit'],['','Marta','60','Strit']]);return /^Remis! Podział puli\\. Kuba i Marta, po 60 żetonów\\./.test(a)&&/Kuba 65, Marta 60 żetonów/.test(b)})()`),await ev(`tieLine([['','Kuba','60','Para, asy'],['','Marta','60','Para, asy']])`));
-  await ev(`__said=[];dealerVoice({log:['x'],hand:null},{log:['x','Kuba wygrywa 60 · Para: asy','Marta wygrywa 60 · Para: asy'],hand:null})`);await p.waitForTimeout(700);
-  ok(pre+'remis: zamiast dwóch „wygrywa” jedno „Remis”',await ev(`__said.length===1&&__said[0].startsWith('Remis!')`),await ev('__said.join(" | ")'));
-  ok(pre+'krupierka nie mówi nazwiska ani dziennika technicznego',await ev(`__said.every(t=>!/Rozdanie|Nowak|stół:/.test(t))`),await ev('__said.join(" | ")'));
-  await p.click('#btnMenu');await p.click('#voiceBtn');await p.click('[data-close="menuBox"]');
-  await ev(`__said=[];mutate((s,now)=>{s.hand=null;return startHand(s,now)})`);await p.waitForTimeout(200);
-  await ev(`mutate((s,now)=>{const h=s.hand,id=h.toAct;return act(s,id,'fold',0,now)})`);await p.waitForTimeout(200);
-  ok(pre+'wyłączony głos krupierki milczy',await ev(`__said.length===0&&$('voiceBtn').textContent.includes('wyłączony')`));
-  await p.click('#btnMenu');await p.click('#voiceBtn');await p.click('[data-close="menuBox"]');
   // leave table (start a fresh preview first)
   await ev('startDemo()');await p.waitForTimeout(300);await ev('clearTimeout(demoTimer)');
   await p.click('#btnMenu');await p.click('#leaveBtn');await p.waitForTimeout(150);

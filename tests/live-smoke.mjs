@@ -150,8 +150,6 @@ try {
 const here = await sb.functions.invoke('game', { body: { action: 'ownerHere', pin: process.env.ADMIN_PIN, table: 'selftest' } });
 const gone = await sb.functions.invoke('game', { body: { action: 'ownerGone', table: 'selftest' } });
 ok('właściciel obecny: stół się nie zamyka', here.data?.ok === true && gone.data?.unchanged === true, JSON.stringify([here.data, gone.data]));
-const voice = await fetch(process.env.PAGE_URL + 'voice/map.json').then(r => r.json()).catch(() => null);
-ok('głos krupierki jest na stronie', !!voice?.names?.pawel && !!voice?.num?.['150']);
 // last on purpose: from here on this address may not try PINs for 15 minutes
 const clock = await call('time');
 ok('zegar serwera', clock.ok && Math.abs(clock.now - Date.now()) < 60000, JSON.stringify(clock));
@@ -162,8 +160,6 @@ ok('zgadywanie PIN-u: po 10 błędnych próbach blokada na 15 minut', locked !==
 const film = await fetch(process.env.PAGE_URL + 'intro-v6.mp4', { method: 'HEAD' }).catch(() => null);
 ok('film startowy jest na stronie', !!film && film.ok && Number(film.headers.get('content-length')) > 300000, String(film?.headers.get('content-length')));
 
-const her = await Promise.all(['b_idle','f_idle','b_shufB','f_pointR'].map(n => fetch(process.env.PAGE_URL + `dealer/v4/${n}.webp`, { method: 'HEAD' }).then(r => r.ok).catch(() => false)));
-ok('obrazy krupierki są na stronie', her.every(Boolean), String(her));
 const page = await fetch(process.env.PAGE_URL).then(r => r.text()).catch(e => String(e));
 ok('strona aplikacji się otwiera', page.includes('Kulas Poker'), process.env.PAGE_URL);
 console.log(results.join('\n')); console.log(`\nNA ŻYWO: ${results.length - failed}/${results.length} OK`);
