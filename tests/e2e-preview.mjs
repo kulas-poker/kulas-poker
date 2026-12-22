@@ -221,6 +221,8 @@ async function run(width,height,label){
   let steps=0;for(;steps<20;steps++){const nx=await p.$('[data-tut="next"]');if(!nx)break;await nx.click();await p.waitForTimeout(60)}
   await p.click('[data-tut="end"]');await p.waitForTimeout(200);
   ok(pre+'samouczek przechodzi wszystkie kroki',steps===14&&await ev('tut===null'),`kroków ${steps+1}`);
+  // the dealer winks and goes back to work
+  ok(pre+'krupierka puszcza oko i wraca do pracy',await ev(`new Promise(async r=>{for(let i=0;i<80&&!KPDealer.ready;i++)await new Promise(q=>setTimeout(q,100));KPDealer.shuffling(false);KPDealer.rest();await new Promise(q=>setTimeout(q,900));KPDealer.wink();let saw=false;for(let i=0;i<60;i++){await new Promise(q=>setTimeout(q,20));if(KPDealer.pose==='wink')saw=true}await new Promise(q=>setTimeout(q,1300));r(saw&&!/^wink/.test(KPDealer.pose))})`));
   // dealer voice: catch what she would say
   await ev('startDemo()');await p.waitForTimeout(300);
   await ev(`window.__said=[];VOICE.on=true;muted=false;VOICE.hook=t=>__said.push(t)`);

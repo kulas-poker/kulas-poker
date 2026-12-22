@@ -27,10 +27,10 @@ SHAPE+=[('head/head-oval',.45),('head/head-scale-horiz-decr',.12),('head/head-fa
  ('mouth/mouth-upperlip-volume-incr',.45),('mouth/mouth-lowerlip-volume-incr',.45),('mouth/mouth-upperlip-height-incr',.24),('mouth/mouth-lowerlip-height-incr',.22),('mouth/mouth-cupidsbow-incr',.35),('mouth/mouth-angles-up',.22),('mouth/mouth-scale-horiz-incr',.10),
  ('neck/neck-scale-horiz-decr',.25),('neck/neck-scale-vert-incr',.25),('eyebrows/eyebrows-angle-up',.12),('forehead/forehead-scale-vert-decr',.60),('head/head-scale-vert-decr',.15)]
 for n,w in (('eyes/$-eye-scale-incr',.62),('eyes/$-eye-height2-decr',.10),('eyes/$-eye-corner2-up',.34),('eyes/$-eye-corner1-down',.12),('eyes/$-eye-bag-decr',.45),('cheek/$-cheek-bones-incr',.40),('cheek/$-cheek-volume-decr',.12),('cheek/$-cheek-trans-up',.25),('ears/$-ear-scale-decr',.25),('ears/$-ear-wing-decr',.3)): SHAPE+=both(n,w)
-for n,w in (('armslegs/$-upperarm-fat-decr',.80),('armslegs/$-upperarm-scale-horiz-decr',.60),('armslegs/$-upperarm-scale-depth-decr',.60),('armslegs/$-upperarm-shoulder-muscle-decr',.85)): SHAPE+=both(n,w)
+for n,w in (('hands/$-hand-fingers-length-incr',.35),('hands/$-hand-fingers-diameter-decr',.55),('hands/$-hand-scale-decr',.20),('armslegs/$-upperarm-fat-decr',.80),('armslegs/$-upperarm-scale-horiz-decr',.60),('armslegs/$-upperarm-scale-depth-decr',.60),('armslegs/$-upperarm-shoulder-muscle-decr',.85)): SHAPE+=both(n,w)
 SHAPE+=[('torso/torso-scale-horiz-decr',.35),('measure/measure-shoulder-dist-decr',.45),('measure/measure-waist-circ-decr',.5),('breast/breast-trans-up',1.2),('breast/breast-dist-decr',.8),('breast/breast-point-decr',.8),('breast/breast-volume-vert-up',.3),('breast/female-young-averagemuscle-averageweight-maxcup-maxfirmness',.62)]
 for n,w in SHAPE: V=V+target(n)*w
-EX={k:target('expression/units/caucasian/'+k) for k in ('eye-left-closure','eye-right-closure','mouth-corner-puller','mouth-part-later','mouth-open','eye-left-slit','eye-right-slit','mouth-elevation','eyebrows-left-up','eyebrows-right-up')}
+EX={k:target('expression/units/caucasian/'+k) for k in ('eye-left-closure','eye-right-closure','mouth-corner-puller','mouth-part-later','mouth-open','eye-left-slit','eye-right-slit','mouth-elevation','eyebrows-left-up','eyebrows-right-up','eyebrows-left-down','eyebrows-right-down','eyebrows-left-inner-up','eyebrows-right-inner-up')}
 C=lambda v: np.stack([v[...,0],-v[...,2],v[...,1]],-1)     # to Blender axes (x, depth, up)
 # bust smoothing: a plain, even shape under the top
 _q=C(V); _r=C(V)[gv('helper-l-eye')].mean(0)[2]; _s=np.clip((-_q[:,1]-.70)/.25,0,1)*np.clip((_q[:,2]-(_r-4.7))/.4,0,1)*np.clip((_r-2.55-_q[:,2])/.3,0,1)*(np.abs(_q[:,0])<1.5)
@@ -70,12 +70,12 @@ for j,b in enumerate(order):
     for i,w in W.get(b,[]):
         if i<len(V): WM[i,j]=w
 s=WM.sum(1); WM[s>0]/=s[s>0][:,None]
-def pose(v,P):   # P: bone -> world-space rotation matrix (applied after the parent's), returns posed vertices + bone matrices
+def pose(v,P,LQ={}):   # P: bone -> world-space rotation matrix (applied after the parent's), returns posed vertices + bone matrices
     R={};T={}
     for b in order:
         h=jpos(B[b]['head'],v); par=B[b].get('parent')
         Rp=R[par] if par else np.eye(3); hp=(Rp@h+T[par]) if par else h
-        R[b]=P[b]@Rp if b in P else Rp; T[b]=hp-R[b]@h
+        R[b]=(P[b]@Rp if b in P else Rp)@LQ.get(b,np.eye(3)); T[b]=hp-R[b]@h
     out=np.zeros_like(v); un=WM.sum(1)==0
     for j,b in enumerate(order):
         w=WM[:,j]; k=w>0

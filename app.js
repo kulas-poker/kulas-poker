@@ -746,6 +746,7 @@ function onStateChangeFx(prev,next){
   nh.order.forEach(id=>{
     const a=ph.st[id], b=nh.st[id], p=pos(id); if(!a||!b||!p) return;
     if(b.total>a.total){const delta=b.total-a.total; flyChips({x:p.x,y:p.y},b.bet>0?{x:p.bx,y:p.by}:CENTER,delta); chipSound++}
+    if(b.allIn&&!a.allIn&&window.KPDealer) setTimeout(()=>KPDealer.wink(),350);      // all-in: she winks
     if(b.folded&&!a.folded) SFX.fold();
     else if(nh.last&&nh.last[id]==='czeka'&&(!ph.last||ph.last[id]!=='czeka')) SFX.check();
   });
@@ -764,7 +765,7 @@ function onStateChangeFx(prev,next){
     nh.result.winners.forEach((w,i)=>{const p=pos(w.id); if(p) flyChips(CENTER,{x:p.x,y:p.y},w.amount,wait+700+i*150)});
     if(nh.result.refund){const p=pos(nh.result.refund.id); if(p) flyChips(CENTER,{x:p.x,y:p.y},nh.result.refund.amount,wait+300)}
     const iWon=nh.result.winners.some(w=>w.id===me), iPlayed=!!nh.st[me];
-    setTimeout(()=>{if(window.KPDealer)KPDealer.smile()},wait+500);
+    setTimeout(()=>{if(window.KPDealer){if(iWon)KPDealer.wink();else KPDealer.smile()}},wait+500);
     setTimeout(()=>{iWon?SFX.win():(iPlayed?SFX.lose():SFX.chip(3))},wait+650);
   }
   if(nh.toAct===me&&ph.toAct!==me){SFX.turn();buzz()}

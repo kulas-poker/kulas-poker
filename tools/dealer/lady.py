@@ -4,17 +4,22 @@ def aim(a,b):
     a,b=n1(a),n1(b); ax=np.cross(a,b); s=np.linalg.norm(ax); return np.eye(3) if s<1e-6 else rot(ax/s,math.degrees(math.atan2(s,a@b)))
 def lerpv(a,b,t): return np.array(a,float)*(1-t)+np.array(b,float)*t
 EDGE=-1.35; TABLE=3.28
-IDLE=dict(uL=(.20,-1,-.05),lL=(-.34,.12,.93),rollL=48,uR=(-.20,-1,-.05),lR=(.34,.12,.93),rollR=-48,yaw=0,pitch=4,tilt=0,gx=0,gy=-.05,lean=0,blink=0,smile=.75)
+# a hand: pL/pR = where the palm faces (x, up, forward), hL/hR = flexion of the wrist, fL/fR = finger shape
+FING={'rest':((10,20,8),(14,25,11),(18,29,13),(21,31,14),(2,6,10)),'open':((2,8,4),(7,14,7),(13,20,9),(18,26,12),(-4,4,4)),'cup':((22,30,14),(26,34,16),(30,37,17),(33,38,18),(8,10,14)),'pinch':((30,30,14),(33,40,18),(38,48,22),(42,52,24),(14,16,22))}
+SPREAD={'rest':(4,0,-4,-9),'open':(5,0,-5,-11),'cup':(2,0,-2,-5),'pinch':(1,0,-2,-4)}
+IDLE=dict(uL=(.20,-1,-.05),lL=(-.42,.10,.90),pL=(-.12,-1,.10),hL=16,fL='rest',uR=(-.22,-1,-.02),lR=(.30,.08,.95),pR=(.16,-1,.10),hR=15,fR='rest',yaw=1,pitch=5,tilt=2.5,gx=0,gy=-.05,lean=0,blink=0,wink=0,smile=.85)
 def P(**k): d=dict(IDLE); d.update(k); return d
-POSES={'idle':P(),'blink':P(blink=1),'smile':P(smile=.95,tilt=3),
- 'pointL':P(uL=(.34,-.92,.22),lL=(.56,.20,.80),rollL=150,yaw=26,pitch=5,tilt=-3,gx=.32,gy=-.12,lean=3),'pointR':P(uR=(-.34,-.92,.22),lR=(-.56,.20,.80),rollR=-150,yaw=-26,pitch=5,tilt=3,gx=-.32,gy=-.12,lean=-3),
- 'me':P(uR=(-.34,-.93,.16),lR=(.10,.24,.96),rollR=-140,pitch=11,gy=-.26,smile=.55),
- 'dealL':P(uL=(.40,-.88,.24),lL=(.52,.06,.84),rollL=20,yaw=14,pitch=12,gx=.2,gy=-.3),'dealR':P(uR=(-.40,-.88,.24),lR=(-.52,.06,.84),rollR=-20,yaw=-14,pitch=12,gx=-.2,gy=-.3),
- 'shufA':P(uL=(.24,-.96,.10),lL=(-.50,.06,.86),uR=(-.24,-.96,.10),lR=(.50,.06,.86),rollL=-35,rollR=35,pitch=10,yaw=-2,gy=-.32,smile=.9),'shufB':P(uL=(.30,-.94,.08),lL=(-.30,.14,.90),uR=(-.30,-.94,.08),lR=(.30,.14,.90),rollL=-15,rollR=15,pitch=10,yaw=3,gy=-.32,smile=.9)}
-def mixp(a,b,t): return {k:(tuple(lerpv(a[k],b[k],t)) if isinstance(a[k],tuple) else a[k]*(1-t)+b[k]*t) for k in a}
+POSES={'idle':P(),'blink':P(blink=1),'smile':P(smile=1.12,tilt=5,pitch=6),'wink':P(smile=1.12,tilt=6,pitch=6,wink=1),
+ 'pointL':P(uL=(.34,-.92,.22),lL=(.47,.18,.86),pL=(-.35,.85,.45),hL=-8,fL='open',yaw=26,pitch=5,tilt=-3,gx=.32,gy=-.12,lean=3),'pointR':P(uR=(-.34,-.92,.22),lR=(-.47,.18,.86),pR=(.35,.85,.45),hR=-8,fR='open',yaw=-26,pitch=5,tilt=3,gx=-.32,gy=-.12,lean=-3),
+ 'me':P(uR=(-.30,-.95,.12),lR=(.02,.16,.98),pR=(.45,.85,.10),hR=-6,fR='open',pitch=9,tilt=4,gy=-.20,smile=1.0),
+ 'dealL':P(uL=(.40,-.88,.24),lL=(.52,.06,.84),pL=(-.45,-.85,.1),hL=10,fL='pinch',yaw=14,pitch=10,gx=.2,gy=-.25),'dealR':P(uR=(-.40,-.88,.24),lR=(-.52,.06,.84),pR=(.45,-.85,.1),hR=10,fR='pinch',yaw=-14,pitch=10,gx=-.2,gy=-.25),
+ 'shufA':P(uL=(.24,-.96,.10),lL=(-.33,.06,.92),pL=(-.85,-.55,-.1),hL=8,fL='cup',uR=(-.24,-.96,.10),lR=(.33,.06,.92),pR=(.85,-.55,-.1),hR=8,fR='cup',pitch=10,yaw=-2,gy=-.32,smile=.95),'shufB':P(uL=(.30,-.94,.08),lL=(-.20,.12,.95),pL=(-.75,-.65,-.1),hL=12,fL='cup',uR=(-.30,-.94,.08),lR=(.20,.12,.95),pR=(.75,-.65,-.1),hR=12,fR='cup',pitch=10,yaw=3,gy=-.32,smile=.95)}
+def fshape(n): return (np.array(FING[n],float),np.array(SPREAD[n],float)) if isinstance(n,str) else n
+def mixp(a,b,t): return {k:((lambda x,y:(x[0]*(1-t)+y[0]*t,x[1]*(1-t)+y[1]*t))(fshape(a[k]),fshape(b[k])) if k in('fL','fR') else tuple(lerpv(a[k],b[k],t)) if isinstance(a[k],tuple) else a[k]*(1-t)+b[k]*t) for k in a}
 for n in ('pointL','pointR','dealL','dealR','me'):
     POSES[n+'_1']=mixp(IDLE,POSES[n],.35); POSES[n+'_2']=mixp(IDLE,POSES[n],.72)
 POSES['shufM']=mixp(POSES['shufA'],POSES['shufB'],.5); POSES['shuf_1']=mixp(IDLE,POSES['shufA'],.5)
+POSES['wink_1']=dict(mixp(IDLE,POSES['smile'],.5),blink=0)
 for n in ('pointL','pointR','me'): POSES[n+'_b']=dict(POSES[n],blink=1)
 REST=V.copy(); rc=C(REST)
 bodyF=[i for i in range(len(F)) if G[i]=='body']; bv=np.array(sorted({i for k in bodyF for i in F[k]}))
@@ -22,21 +27,40 @@ wg=lambda bs: sum(WM[:,order.index(b)] for b in bs)
 handW=wg([b for b in order if b.startswith(('wrist','finger','metacarpal'))]); armW=wg([b for b in order if b.startswith(('upperarm','lowerarm'))])
 eyeC={s:rc[gv(f'helper-{s}-eye')].mean(0) for s in 'lr'}; eyeR=float(np.ptp(rc[gv('helper-l-eye')][:,0])/2)
 J=lambda b,e='head': jpos(B[b][e],REST)
+import human as H; from scipy.sparse import csr_matrix
+_ii=[a for a in H._nb for _ in H._nb[a]]; _jj=[b for a in H._nb for b in H._nb[a]]; _vv=[1/len(H._nb[a]) for a in H._nb for _ in H._nb[a]]; SMX=csr_matrix((_vv,(_ii,_jj)),(len(V),len(V)))
+_el=np.zeros(len(V))
+for _s in 'LR':
+    _u=wg(['upperarm01.'+_s,'upperarm02.'+_s]); _lo=wg(['lowerarm01.'+_s,'lowerarm02.'+_s]); _el=np.maximum(_el,np.clip(4*_u*_lo*1.6,0,1))
+    _e=J('lowerarm01.'+_s); _el=np.maximum(_el,np.clip((.62-np.linalg.norm(REST-_e,axis=1))/.25,0,1)*(armW>.5))
+_el[[i for i in range(len(V)) if i not in H._nb]]=0
+def relax(q):   # the elbow keeps a soft bend instead of a hard crease
+    for _ in range(9): q=q+.6*_el[:,None]*(SMX@q-q)
+    return q
+HAND={}
+for _s in 'LR':
+    _W=J('wrist.'+_s); _K=[J(f'finger{f}-1.{_s}') for f in range(2,6)]; _h=n1(np.mean(_K,0)-_W); _l=_K[0]-_K[3]; _l=n1(_l-_h*(_l@_h)); _n=np.cross(_h,_l); _tip=np.mean([J(f'finger{f}-3.{_s}','tail')-J(f'finger{f}-1.{_s}') for f in range(3,6)],0); _n=_n*np.sign(_tip@_n); HAND[_s]=(_h,_l,_n)
+def hand_local(s,flex,shape):   # rotations inside the hand, given in the rest pose
+    hh,l,n=HAND[s]; ang,spr=fshape(shape); LQ={}; fore=n1(J('wrist.'+s)-J('lowerarm01.'+s)); LQ['wrist.'+s]=rot(np.cross(hh,n),flex)@aim(hh,fore)
+    for f in range(2,6):
+        S=[n1(J(f'finger{f}-{q}.{s}','tail')-J(f'finger{f}-{q}.{s}')) for q in (1,2,3)]; e=[math.degrees(math.atan2(x@n,x@hh)) for x in S]; phi=math.degrees(math.atan2(S[0]@l,S[0]@hh)); t=ang[f-2]; dl=(t[0]-e[0],t[1]-(e[1]-e[0]),t[2]-(e[2]-e[1]))
+        for q in (1,2,3): LQ[f'finger{f}-{q}.{s}']=rot(np.cross(hh,n),dl[q-1])@(rot(np.cross(hh,l),spr[f-2]-phi) if q==1 else np.eye(3))
+    t=ang[4]; T=n1(J(f'finger1-3.{s}','tail')-J(f'finger1-1.{s}')); LQ['finger1-1.'+s]=rot(np.cross(T,n1(hh*.8+n*.5)),14+t[0]); cx=np.cross(T,n1(hh-l*.6+n*.2)); LQ['finger1-2.'+s]=rot(cx,t[1]); LQ['finger1-3.'+s]=rot(cx,t[2]); return LQ
 EZ=eyeC['l'][2]
 def hairline(y): return np.interp(y,[-1.40,-1.14,-1.00,-.86,-.72,-.58,-.42,-.28,-.10,.10,.40],[EZ+.72,EZ+.67,EZ+.57,EZ+.38,EZ+.08,EZ-.10,EZ+.06,EZ+.10,EZ-.20,EZ-.48,EZ-.62])
 def build(pn,out,W_=480,H_=480,spp=40):
     p=POSES[pn]; bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; rng=np.random.default_rng(11)
     v=REST+EX['mouth-corner-puller']*p['smile']*.55+EX['mouth-part-later']*0+(EX['eye-left-slit']+EX['eye-right-slit'])*(.10+.12*p['smile'])
+    v=v+(EX['eyebrows-left-down']+EX['eyebrows-right-down'])*.35+(EX['eyebrows-left-inner-up']+EX['eyebrows-right-inner-up'])*.12
+    if p['wink']: v=v+EX['eye-right-closure']*.98
     if p['blink']: v=v+(EX['eye-left-closure']+EX['eye-right-closure'])*.98
-    PR={}
+    PR={}; LQ={}
     PR['spine03']=rot((0,1,0),p['lean']); hy=rot((0,1,0),p['yaw']*.62)@rot((1,0,0),p['pitch'])@rot((0,0,1),p['tilt']); PR['neck01']=rot((0,1,0),p['yaw']*.38); PR['head']=hy
     for s in 'LR':
         a=J('upperarm01.'+s);b=J('lowerarm01.'+s);c=J('wrist.'+s); U=aim(b-a,p['u'+s]); PR['clavicle.'+s]=rot((0,0,1),(-4 if s=='L' else 4)); PR['upperarm01.'+s]=U@np.linalg.inv(PR['clavicle.'+s]); L=aim(U@(c-b),p['l'+s]); PR['lowerarm01.'+s]=L
-        d=n1(p['l'+s]); PR['lowerarm02.'+s]=rot(d,p['roll'+s]*.5); PR['wrist.'+s]=rot(d,p['roll'+s]*.5)
-        up=n1(np.cross(d,(0,1,0)));
-        for f in range(2,6):
-            for q,g in ((1,9),(2,14),(3,9)): PR[f'finger{f}-{q}.{s}']=rot(np.cross((0,1,0) if abs(p['roll'+s])<90 else (0,-1,0),d),g*(.6+.12*f))
-    pv,RR,TT=pose(v,PR); pb=C(pv); M=np.array([[1,0,0],[0,0,-1],[0,1,0]],float); HR=M@RR['head']@M.T; HT=M@TT['head']; toH=lambda q: q@HR.T+HT
+        d=n1(p['l'+s]); hh,l,n=HAND[s]; fore=n1(J('wrist.'+s)-J('lowerarm01.'+s)); n0=L@U@(aim(hh,fore)@n); n0=n1(n0-d*(n0@d)); w=np.array(p['p'+s],float); w=n1(w-d*(w@d)); roll=math.degrees(math.atan2(np.cross(n0,w)@d,n0@w)); PR['lowerarm02.'+s]=rot(d,roll*.55); PR['wrist.'+s]=rot(d,roll*.45); LQ.update(hand_local(s,p['h'+s],p['f'+s]))
+        if pn=='idle': print('roll',s,round(roll))
+    pv,RR,TT=pose(v,PR,LQ); pv=relax(pv); pb=C(pv); M=np.array([[1,0,0],[0,0,-1],[0,1,0]],float); HR=M@RR['head']@M.T; HT=M@TT['head']; toH=lambda q: q@HR.T+HT
     def mesh(name,fi,vv,smooth=True,sub=2):
         fs=[F[i] for i in fi]; ids=sorted({i for f in fs for i in f}); m={i:k for k,i in enumerate(ids)}; me=bpy.data.meshes.new(name); me.from_pydata(vv[ids].tolist(),[],[[m[i] for i in f] for f in fs])
         u=me.uv_layers.new(); u.data.foreach_set('uv',[c for i in fi for q in FT[i] for c in VT[q]]); ar=me.attributes.new('armw','FLOAT','POINT'); ar.data.foreach_set('value',(np.clip(armW+handW,0,1)[ids]*(1 if name=='body' else 0)).astype(np.float32)); sq=me.attributes.new('scalp','FLOAT','POINT'); sq.data.foreach_set('value',np.clip((rc[ids][:,2]-hairline(rc[ids][:,1])-.02)/.12,0,1).astype(np.float32)*(rc[ids][:,2]>ez0-.75)); at=me.attributes.new('rest','FLOAT_VECTOR','POINT'); at.data.foreach_set('vector',rc[ids].ravel()); me.polygons.foreach_set('use_smooth',[True]*len(fs)); o=bpy.data.objects.new(name,me); sc.collection.objects.link(o)
@@ -69,9 +93,9 @@ def build(pn,out,W_=480,H_=480,spp=40):
     for s in 'lr':
         e=eyeC[s]; sx=1 if s=='l' else -1
         col=mixc(ns,ln,node(ns,ln,'MULTIPLY',spot(ns,ln,vec,(e[0]+sx*.17,e[1]+.05,e[2]-.46),.38),.42),col,(.66,.17,.11,1))      # blush
-        col=mixc(ns,ln,node(ns,ln,'MULTIPLY',spot(ns,ln,vec,(e[0]+sx*.03,e[1]-.10,e[2]+.12),.21),.55),col,(.20,.085,.055,1))    # eye shadow
+        col=mixc(ns,ln,node(ns,ln,'MULTIPLY',spot(ns,ln,vec,(e[0]+sx*.03,e[1]-.10,e[2]+.12),.22),.72),col,(.13,.050,.034,1))    # eye shadow
     col=mixc(ns,ln,node(ns,ln,'MULTIPLY',spot(ns,ln,vec,(0,-1.45,eyeC['l'][2]-.42),.22),.22),col,(.80,.32,.24,1))
-    lip=mask('mpfb_lips.jpg'); col=mixc(ns,ln,node(ns,ln,'MULTIPLY',lip,.72),col,(.40,.085,.075,1)); 
+    lip=mask('mpfb_lips.jpg'); col=mixc(ns,ln,node(ns,ln,'MULTIPLY',lip,.90),col,(.36,.012,.022,1)); 
     # soft contour under the cheekbones and along the nose, light on the high points
     for s in 'lr':
         sx=1 if s=='l' else -1; e=eyeC[s]
@@ -81,7 +105,7 @@ def build(pn,out,W_=480,H_=480,spp=40):
     sa=ns.new('ShaderNodeAttribute'); sa.attribute_name='scalp'; col=mixc(ns,ln,node(ns,ln,'MULTIPLY',sa.outputs['Fac'],.80),col,(.06,.028,.014,1))
     ln.new(col,b.inputs['Base Color'])
     b.inputs['Subsurface Weight'].default_value=.22; b.inputs['Subsurface Radius'].default_value=(1,.35,.18); b.inputs['Subsurface Scale'].default_value=.09
-    ln.new(node(ns,ln,'SUBTRACT',node(ns,ln,'MULTIPLY_ADD',nz.outputs['Fac'],.14,.38),node(ns,ln,'MULTIPLY',lip,.18)),b.inputs['Roughness']); b.inputs['Specular IOR Level'].default_value=.55
+    ln.new(node(ns,ln,'SUBTRACT',node(ns,ln,'MULTIPLY_ADD',nz.outputs['Fac'],.14,.38),node(ns,ln,'MULTIPLY',lip,.20)),b.inputs['Roughness']); b.inputs['Specular IOR Level'].default_value=.55
     bp=ns.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=.10; bp.inputs['Distance'].default_value=.01; vz=ns.new('ShaderNodeTexVoronoi'); vz.inputs['Scale'].default_value=55; ln.new(vec,vz.inputs['Vector']); ln.new(vz.outputs['Distance'],bp.inputs['Height']); ln.new(bp.outputs[0],b.inputs['Normal'])
     body=mesh('body',[i for i in bodyF if not (rc[F[i]][:,2].max()<EZ-3.22 and armW[F[i]].max()<.35 and handW[F[i]].max()<.01)],pb,sub=2); body.data.materials.append(m)
     # ---- teeth stay hidden; eyes ----
@@ -99,18 +123,18 @@ def build(pn,out,W_=480,H_=480,spp=40):
         n,k=P_.shape[:2]; h=bpy.data.hair_curves.new(name); h.add_curves([k]*n); h.points.foreach_set('position',P_.astype(np.float32).ravel()); h.points.foreach_set('radius',np.broadcast_to(rad,(n,k)).astype(np.float32).ravel()); o=bpy.data.objects.new(name,h); sc.collection.objects.link(o); h.materials.append(mt); return o
     def hairmat(n,melanin,red,ro=.28):
         m=bpy.data.materials.new(n); m.use_nodes=True; t=m.node_tree; t.nodes.remove(t.nodes['Principled BSDF']); h=t.nodes.new('ShaderNodeBsdfHairPrincipled'); h.parametrization='MELANIN'; h.inputs['Melanin'].default_value=melanin; h.inputs['Melanin Redness'].default_value=red; h.inputs['Roughness'].default_value=ro; h.inputs['Radial Roughness'].default_value=.4; h.inputs['Random Color'].default_value=.25; h.inputs['Random Roughness'].default_value=.2; t.links.new(h.outputs[0],t.nodes['Material Output'].inputs[0]); return m
-    dark=hairmat('hair',.72,.55,.32); lash=hairmat('lash',1.0,.3); browm=bpy.data.materials.new('brow'); browm.use_nodes=True; qb=browm.node_tree.nodes['Principled BSDF']; qb.inputs['Base Color'].default_value=(.040,.018,.010,1); qb.inputs['Roughness'].default_value=.8; qb.inputs['Specular IOR Level'].default_value=.1
+    dark=hairmat('hair',.72,.55,.32); lash=hairmat('lash',1.0,.3); browm=bpy.data.materials.new('brow'); browm.use_nodes=True; qb=browm.node_tree.nodes['Principled BSDF']; qb.inputs['Base Color'].default_value=(.058,.027,.015,1); qb.inputs['Roughness'].default_value=.8; qb.inputs['Specular IOR Level'].default_value=.1
     # brows
     for s in 'lr':
         sx=1 if s=='l' else -1; e=eyeC[s]; Q=[]; n=420
         for k in range(n):
             t=rng.random(); 
-            if t<.18 and rng.random()<.45: continue
-            x=.13+t*.43; zc=e[2]+.240+.044*math.sin(math.pi*min(1,t*.98)**1.35)-.030*t; wd=.027*(1-t*.55)*(min(1,.45+t*3)); z=zc+(rng.random()-.5)*2*wd
+            if t<.14 and rng.random()<.35: continue
+            x=.125+t*.42; zc=e[2]+.178+.052*math.sin(math.pi*min(1,t*.96)**1.35)-.030*t; wd=.026*(1-t*.66)*(min(1,.55+t*2.5)); z=zc+(rng.random()-.5)*2*wd
             h=rbvh.ray_cast(Vector((sx*x,-5,z)),Vector((0,1,0)))
             if h[0] is None: continue
-            q=np.array(h[0]); nn=np.array(h[1]); nn=nn if nn[1]<0 else -nn; L=.085*(.7+.5*rng.random()); d=n1((sx*(.6+.5*t),0,.62*(1-t)**1.6-.32*t-(z-zc)*3)); d=n1(d-nn*(d@nn)); Q.append([toH(q+d*L*u+nn*(.004+.013*math.sin(u*2.6))) for u in np.linspace(0,1,5)])
-        strands('brow'+s,np.array(Q),np.array([.0022,.0024,.0020,.0013,.0004]),browm)
+            q=np.array(h[0]); nn=np.array(h[1]); nn=nn if nn[1]<0 else -nn; L=.075*(.7+.5*rng.random()); d=n1((sx*(.6+.5*t),0,.62*(1-t)**1.6-.32*t-(z-zc)*3)); d=n1(d-nn*(d@nn)); Q.append([toH(q+d*L*u+nn*(.004+.013*math.sin(u*2.6))) for u in np.linspace(0,1,5)])
+        strands('brow'+s,np.array(Q),np.array([.0017,.0019,.0016,.0010,.0003]),browm)
     # lashes from the lash guides of the base mesh (closed eyes use the posed guides too)
     for s in 'lr':
         c=toH(eyeC[s]); Q=[]
@@ -118,9 +142,9 @@ def build(pn,out,W_=480,H_=480,spp=40):
             if not G[i].startswith(f'helper-{s}-eyelashes'): continue
             f=pb[F[i]]; dd=np.linalg.norm(f-c,axis=1); o_=np.argsort(dd); a,b2=f[o_[0]],f[o_[1]]; c1,c2=f[o_[2]],f[o_[3]]
             if np.linalg.norm(a-c1)+np.linalg.norm(b2-c2)>np.linalg.norm(a-c2)+np.linalg.norm(b2-c1): c1,c2=c2,c1
-            upper=(f[:,2].mean()>c[2]-.02) or p['blink']
+            shut=p['blink'] or (p['wink'] and s=='r'); upper=(f[:,2].mean()>c[2]-.02) or shut; oc=np.clip((abs(f[:,0].mean()-TT['head'][0])-abs(c[0]-TT['head'][0]))/.16,-1,1)
             for k in range(6 if upper else 0):
-                t=rng.random(); r0=a*(1-t)+b2*t; tp=c1*(1-t)+c2*t; dv=(tp-r0)*(.72 if upper else .16)*(.8+.35*rng.random()); lift=np.array([0,0,.05 if upper and not p['blink'] else -.012]); Q.append([r0+dv*u+lift*u*u for u in np.linspace(0,1,5)])
+                t=rng.random(); r0=a*(1-t)+b2*t; tp=c1*(1-t)+c2*t; dv=(tp-r0)*(.70+.22*oc if upper else .16)*(.8+.35*rng.random()); lift=np.array([0,0,.05 if upper and not shut else -.012]); Q.append([r0+dv*u+lift*u*u for u in np.linspace(0,1,5)])
         if Q: strands('lash'+s,np.array(Q),np.array([.0036,.0034,.0026,.0016,.0004]),lash)
     # ---- hair: combed back and tied, the tail falls over one shoulder ----
     em=cv2.imread(D+'textures/mpfb_ears.jpg',0); isear=lambda i: em[min(2047,int((1-VT[FT[i]][:,1].mean())*2048)),min(2047,int(VT[FT[i]][:,0].mean()*2048))]>60
@@ -189,13 +213,23 @@ def build(pn,out,W_=480,H_=480,spp=40):
     ef=[i for i in bodyF if isear(i)]; ev=np.array(sorted({i for k in ef for i in F[k]}))
     for sx in (1,-1):
         e_=ev[rc[ev][:,0]*sx>0]; e_=e_[rc[e_][:,2]<rc[e_][:,2].min()+.10]; c_=pb[e_].mean(0)+HR@np.array([sx*.045,-.05,0]); bpy.ops.mesh.primitive_uv_sphere_add(segments=20,ring_count=12,radius=.036); o=bpy.context.object; bpy.ops.object.shade_smooth(); o.location=c_; o.data.materials.append(goldm)
+    # ---- necklace: a thin chain with a small drop ----
+    qn=[]
+    for k_ in range(121):
+        th=2*math.pi*k_/120; d=np.array([math.sin(th),-math.cos(th),0]); fr=(1+math.cos(th))/2; z=EZ-1.30-.86*fr**3; h=rbvh.ray_cast(Vector(np.array([0,-.12,z])+d*2.6),Vector(-d)); 
+        if h[0] is not None: qn.append(np.array(h[0])+np.array(h[1])*(.030 if np.array(h[1])@d>0 else -.030))
+    qn=np.array(qn); 
+    for _ in range(3): qn=(np.roll(qn,1,0)+2*qn+np.roll(qn,-1,0))/4
+    CRt=M@RR['spine01']@M.T; CTt=M@TT['spine01']; qw=qn@CRt.T+CTt; qc=np.vstack([qw,qw[:1]]); strands('chain',qc[None],np.full(len(qc),.011),goldm)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24,ring_count=16,radius=1); o=bpy.context.object; bpy.ops.object.shade_smooth(); o.scale=(.040,.028,.060); i_=int(np.argmin(qw[:,2])); o.location=qw[i_]+np.array([0,-.02,-.065]); o.data.materials.append(goldm)
     # ---- light and camera ----
     c=Vector((0,-.6,5.05))
     def area(loc,e,s,col): l=bpy.data.lights.new('l','AREA'); l.energy=e; l.size=s; l.color=col; L=bpy.data.objects.new('l',l); sc.collection.objects.link(L); L.location=c+Vector(loc); L.rotation_euler=(-Vector(loc)+Vector((0,0,1.4))).to_track_quat('-Z','Y').to_euler()
     area((-3.6,-7,5.2),700,2.2,(1,.88,.74)); area((5.5,-6,2.0),210,4,(1,.93,.88)); area((4.5,6,5.5),420,2.5,(.72,.84,1)); area((-5,5,4.5),260,2.5,(1,.80,.60)); area((.6,-9,4.2),170,3.0,(1,.95,.90)); area((-.8,-4.6,8.5),480,2.4,(1,.93,.84)); area((0,-5,-4.5),70,5,(.55,1,.72))
     wd=bpy.data.worlds.new('w'); sc.world=wd; wd.use_nodes=True; wd.node_tree.nodes['Background'].inputs[0].default_value=(.30,.32,.36,1); wd.node_tree.nodes['Background'].inputs[1].default_value=.35
-    cam=bpy.data.cameras.new('c'); cam.lens=200 if 'z' in sys.argv else 85; cam.sensor_width=36; cam.sensor_fit='HORIZONTAL'; co=bpy.data.objects.new('c',cam); sc.collection.objects.link(co); sc.camera=co; big='z' in sys.argv
+    cam=bpy.data.cameras.new('c'); cam.lens=200 if 'z' in sys.argv else 85; cam.sensor_width=36; cam.sensor_fit='HORIZONTAL'; co=bpy.data.objects.new('c',cam); sc.collection.objects.link(co); sc.camera=co; big='z' in sys.argv; hnd='h' in sys.argv
     ct=Vector((0,-.6,6.75)) if big else Vector((0,-1.2,4.70)); dist=19.3 if big else 22.6; el=math.radians(8 if big else 15); co.location=ct+Vector((0,-dist*math.cos(el),dist*math.sin(el))); co.rotation_euler=(ct-co.location).to_track_quat('-Z','Y').to_euler()
+    if hnd: ct=Vector((0,-2.2,3.0)); cam.lens=200; co.location=ct+Vector((0,-dist*math.cos(el),dist*math.sin(el))); co.rotation_euler=(ct-co.location).to_track_quat('-Z','Y').to_euler()
     r=sc.render; r.engine='CYCLES'; cy=sc.cycles; cy.samples=spp; cy.use_adaptive_sampling=True; cy.adaptive_threshold=.02; cy.use_denoising=True; cy.max_bounces=6; cy.transparent_max_bounces=12; r.film_transparent=True; r.resolution_x=W_; r.resolution_y=H_; r.image_settings.color_mode='RGBA'; r.threads_mode='FIXED'; r.threads=2; sc.view_settings.view_transform='AgX'; sc.view_settings.look='AgX - Medium High Contrast'; sc.view_settings.exposure=.05
     r.filepath=out; bpy.ops.render.render(write_still=True)
     if not big:
