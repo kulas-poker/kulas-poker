@@ -163,7 +163,7 @@ function render(){
 let rankTab='game';
 function renderRanking(s){
   const box=$('rankList'); if(!box) return;
-  $('rankOwner').hidden=!(isOwner&&rankTab==='all');
+  $('rankOwner').hidden=!isOwner;
   $('rtGame').classList.toggle('on',rankTab==='game'); $('rtAll').classList.toggle('on',rankTab==='all');
   $('rtGame').setAttribute('aria-selected',rankTab==='game'); $('rtAll').setAttribute('aria-selected',rankTab==='all');
   $('rankNote').textContent = rankTab==='game'
@@ -897,10 +897,22 @@ function renderGames(list){
   box.innerHTML=html||'<div class="lh-empty">Nie ma jeszcze zakończonych gier. Gra trafia tutaj, gdy właściciel kliknie w Menu „Zakończ grę i zapisz w historii”.</div>';
 }
 $('btnMenu').onclick=()=>{$('menuBox').hidden=false;kickAsk=null;renderOwnerPlayers();$('resetConfirm').hidden=true;$('resetBtn').hidden=false;$('closeConfirm').hidden=true;$('closeBtn').hidden=false;$('autoCloseBox').checked=!(state&&state.keepOpen)};
-$('rankMenu').onclick=()=>{$('menuBox').hidden=true;renderRanking(viewState());$('rankReset').hidden=false;$('rankResetOk').hidden=true;$('rankBox').hidden=false};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-rtab]');if(!b)return;rankTab=b.dataset.rtab;$('rankReset').hidden=false;$('rankResetOk').hidden=true;renderRanking(viewState())});
-$('rankReset').onclick=()=>{$('rankReset').hidden=true;$('rankResetOk').hidden=false};
-$('rankResetOk').onclick=async()=>{$('rankBox').hidden=true;await doIt('resetRanking',{},s=>resetRanking(s))};
+function rankAsk(on){ // owner: clear the ranking; when a game is on, it can stay or start again
+  const v=viewState(), live=!!((v.gameHands||0)>0||Object.keys(v.game||{}).length||handActive(v));
+  $('rankReset').hidden=on; $('rankAsk').hidden=!on; $('rankAskLive').hidden=$('rankResetKeep').hidden=!live;
+}
+function openRanking(ask){$('menuBox').hidden=true;rankAsk(ask);renderRanking(viewState());$('rankBox').hidden=false}
+$('rankMenu').onclick=()=>openRanking(false);
+$('clearRankBtn').onclick=()=>openRanking(true);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rtab]');if(!b)return;rankTab=b.dataset.rtab;renderRanking(viewState())});
+$('rankReset').onclick=()=>rankAsk(true);
+$('rankResetNo').onclick=()=>rankAsk(false);
+async function clearRanking(all){
+  const ok=await doIt('resetRanking',{all},s=>resetRanking(s,all)); if(!ok) return;
+  rankAsk(false); renderRanking(viewState()); toast(all?'Cały ranking został wyczyszczony.':'Ranking wyczyszczony. Bieżąca gra trwa dalej.');
+}
+$('rankResetOk').onclick=()=>clearRanking(true);
+$('rankResetKeep').onclick=()=>clearRanking(false);
 $('photoChange').onclick=()=>{$('menuBox').hidden=true;$('photoQuick').click()};
 $('leaveBtn').onclick=async()=>{$('menuBox').hidden=true;await doIt('leave',{},(s,now)=>leavePlayer(s,me,now))};
 $('resetBtn').onclick=()=>{$('resetBtn').hidden=true;$('resetConfirm').hidden=false};
@@ -913,7 +925,7 @@ $('resetConfirm').onclick=async()=>{
 // owner: clear the whole game history — first "are you sure?", then the security code (checked by the server)
 var HISTORY_CODE_HASH='eda0ff6b981302e7856e7facfe74b1777f0a5d762b8099c8b9d37b756b915228';
 async function historyCodeOkLocal(code){const b=new TextEncoder().encode('kulas-poker:'+String(code||'').trim());const h=await crypto.subtle.digest('SHA-256',b);return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('')===HISTORY_CODE_HASH}
-$('clearHistBtn').onclick=()=>{$('menuBox').hidden=true;$('chAsk').hidden=false;$('chCode').hidden=true;$('chCodeInput').value='';$('clearHistBox').hidden=false};
+$('clearHistBtn').onclick=()=>{$('menuBox').hidden=true;$('chAsk').hidden=false;$('chCode').hidden=true;$('chCodeInput').value='';$('chRank').checked=false;$('clearHistBox').hidden=false};
 $('chYes').onclick=()=>{$('chAsk').hidden=true;$('chCode').hidden=false;setTimeout(()=>$('chCodeInput').focus(),50)};
 $('chCodeInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('chGo').click()});
 $('chGo').onclick=async()=>{
@@ -925,7 +937,8 @@ $('chGo').onclick=async()=>{
   $('chCodeInput').value='';
   if(!ok) return;
   $('clearHistBox').hidden=true;
-  toast('Historia gier została wyczyszczona.');
+  const rank=$('chRank').checked&&await doIt('resetRanking',{},s=>resetRanking(s));
+  toast(rank?'Historia gier i ranking zostały wyczyszczone.':'Historia gier została wyczyszczona.');
   if(!$('logBox').hidden&&histTab==='games') loadGames();
 };
 // ---------- install the app on this phone / computer ----------

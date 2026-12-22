@@ -811,8 +811,14 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-
     <p id="rankNote"></p>
     <div id="rankList"></div>
     <div id="rankOwner" hidden style="display:flex;flex-direction:column;gap:8px">
-      <button class="btn danger" type="button" id="rankReset">Wyzeruj ranking wszechczasów</button>
-      <button class="btn danger" type="button" id="rankResetOk" hidden>Na pewno? Kliknij, aby wyzerować</button>
+      <button class="btn danger" type="button" id="rankReset">🗑 Wyczyść cały ranking</button>
+      <div id="rankAsk" hidden style="display:flex;flex-direction:column;gap:8px">
+        <p><b style="color:var(--fg)">Na pewno?</b> Znikną wyniki wszystkich graczy, z obu zakładek. Tego nie da się cofnąć.</p>
+        <p id="rankAskLive" hidden>Trwa gra. „Wyczyść wszystko” zaczyna ją od nowa: każdy dostaje 1000 żetonów, a jej wyniki nie trafią do historii.</p>
+        <button class="btn danger" type="button" id="rankResetOk">Tak, wyczyść wszystko</button>
+        <button class="btn danger" type="button" id="rankResetKeep" hidden>Wyczyść, ale zostaw bieżącą grę</button>
+        <button class="btn" type="button" id="rankResetNo">Anuluj</button>
+      </div>
     </div>
     <button class="btn" type="button" data-close="rankBox">Zamknij</button>
   </div>
@@ -862,6 +868,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-
       <button class="btn danger" type="button" id="closeBtn">🚪 Zakończ i zamknij stół (wszyscy wstają)</button>
       <button class="btn danger" type="button" id="closeConfirm" hidden>Na pewno? Zapisz wyniki i zamknij stół</button>
       <label class="autofold" id="autoCloseRow"><input type="checkbox" id="autoCloseBox" checked><span>Zamknij stół, gdy wyjdę z aplikacji<small>po 10 minutach mojej nieobecności: wyniki się zapisują, wszyscy wstają od stołu</small></span></label>
+      <button class="btn danger" type="button" id="clearRankBtn">🗑 Wyczyść cały ranking</button>
       <button class="btn danger" type="button" id="clearHistBtn">🗑 Wyczyść całą historię gier</button>
     </div>
     <button class="btn" type="button" data-close="menuBox">Zamknij</button>
@@ -879,13 +886,14 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-
     <h2>Wyczyść historię gier</h2>
     <div id="chAsk" style="display:flex;flex-direction:column;gap:10px">
       <p><b style="color:var(--fg)">Na pewno?</b> Z historii znikną wszystkie zakończone gry: daty, wyniki graczy i rozliczenia „kto komu przelewa”. Tego nie da się cofnąć.</p>
-      <p>Trwająca gra i ranking zostają bez zmian.</p>
+      <p>Trwająca gra zostaje bez zmian. Ranking też, chyba że zaznaczysz go w następnym kroku.</p>
       <button class="btn danger" type="button" id="chYes">Tak, chcę wyczyścić historię</button>
       <button class="btn" type="button" data-close="clearHistBox">Anuluj</button>
     </div>
     <div id="chCode" hidden style="display:flex;flex-direction:column;gap:10px">
       <div class="field"><label for="chCodeInput">Wpisz kod zabezpieczający</label>
         <input type="password" id="chCodeInput" inputmode="numeric" maxlength="12" placeholder="Kod" autocomplete="off"></div>
+      <label class="autofold"><input type="checkbox" id="chRank"><span>Wyczyść też ranking wszechczasów</span></label>
       <button class="btn danger" type="button" id="chGo">Usuń całą historię</button>
       <button class="btn" type="button" data-close="clearHistBox">Anuluj</button>
     </div>

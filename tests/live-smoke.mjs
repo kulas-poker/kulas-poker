@@ -98,6 +98,12 @@ try {
   const chBadCode = await A.send('clearHistory', { code: '0000' }, PIN);
   const still = await A.c.from('game_history').select('id').eq('table_id', 'selftest').limit(1);
   ok('czyszczenie historii ze złym kodem odrzucone, historia zostaje', chBadCode.ok === false && /kod/i.test(chBadCode.error || '') && (still.data || []).length === 1, JSON.stringify(chBadCode));
+  const rkNoPin = await A.send('resetRanking', { all: true });
+  ok('czyszczenie rankingu bez PIN-u odrzucone', rkNoPin.ok === false, JSON.stringify(rkNoPin));
+  const rkBefore = await A.c.from('games').select('state').eq('id', 'selftest').maybeSingle();
+  const rk = await A.send('resetRanking', { all: true }, PIN);
+  const rkAfter = await A.c.from('games').select('state').eq('id', 'selftest').maybeSingle();
+  ok('ranking znika z prawdziwej bazy', rk.ok && Object.keys(rkBefore.data?.state?.ranking || {}).length > 0 && Object.keys(rkAfter.data?.state?.ranking || {}).length === 0 && Object.keys(rkAfter.data?.state?.game || {}).length === 0, JSON.stringify([rk.ok, rkBefore.error, rkAfter.error]));
   // a test bot on the real server: owner only, its cards stored like anyone's, it moves after 5 s
   const noPinBot = await A.send('addBot');
   ok('bot bez PIN-u odrzucony', noPinBot.ok === false, JSON.stringify(noPinBot));

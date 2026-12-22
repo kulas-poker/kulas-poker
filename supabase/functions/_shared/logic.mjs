@@ -459,7 +459,11 @@ function botMove(s,now){
   if(act(s,id,d.type,d.amount||0,now)) return true;
   return act(s,id,'call',0,now)||act(s,id,'check',0,now)||act(s,id,'fold',0,now);
 }
-function resetRanking(s){ s.ranking={}; addLog(s,'Ranking wszechczasów został wyzerowany.'); return true; }
+// all = also the current game: it starts again from 1000 chips each, so the chips and the results still agree
+function resetRanking(s,all=false){
+  s.ranking={}; if(all) resetGame(s);
+  addLog(s,all?'Cały ranking został wyczyszczony.':'Ranking wszechczasów został wyczyszczony.'); return true;
+}
 
 export {ZL_PER_CHIP,START,UNIT,MAXP,SKIP_MS,VERSION,BOT_MS,botId,isBot,addBot,removeBots,readyBots,equity,botDecide,botMove,DENOMS,LEVELS,RANKS,SUITS,CAT,HL_MS,
   freshDeck,rnd,shuffle,eval5,best7,newState,migrate,P,nm,addLog,nextIn,commit,handActive,breakdown,

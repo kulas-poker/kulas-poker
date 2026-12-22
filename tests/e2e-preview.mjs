@@ -221,6 +221,17 @@ async function run(width,height,label){
   await p.fill('#chCodeInput','9999');await p.click('#chGo');await p.waitForTimeout(150);
   ok(pre+'czyszczenie historii: pytanie, kod, historia pusta',await ev(`demoHistory.length===0&&$('clearHistBox').hidden`));
   ok(pre+'Nowa gra: wszyscy po 1000, bieżący ranking pusty',await ev(`viewState().players.every(p=>p.chips===1000&&p.buyins===1)&&Object.keys(viewState().game).length===0&&Object.keys(viewState().ranking).length>0`));
+  // clearing the whole ranking: from both tabs, with or without the current game
+  const play=()=>ev(`mutate((s,now)=>{startHand(s,now);let g=0;while(handActive(s)&&g++<40){const id=s.hand.toAct;act(s,id,id===me?(s.hand.currentBet-s.hand.st[id].bet>0?'call':'check'):'fold',0,now)}return true})`);
+  await play();await ev(`isOwner=true;openRanking(false);$('rtGame').click()`);
+  ok(pre+'ranking: przycisk czyszczenia także w bieżącej grze',await ev(`!$('rankOwner').hidden&&!$('rankReset').hidden&&$('rankAsk').hidden`));
+  await p.click('#rankReset');ok(pre+'ranking: najpierw pytanie, w trakcie gry dwie możliwości',await ev(`!$('rankAsk').hidden&&!$('rankResetKeep').hidden&&!$('rankAskLive').hidden`));
+  await p.click('#rankResetNo');ok(pre+'ranking: Anuluj nic nie usuwa',await ev(`$('rankAsk').hidden&&Object.keys(viewState().ranking).length>0`));
+  await p.click('#rankReset');await p.click('#rankResetKeep');await p.waitForTimeout(150);
+  ok(pre+'ranking: wyczyszczony, bieżąca gra zostaje',await ev(`Object.keys(viewState().ranking).length===0&&Object.keys(viewState().game).length>0`));
+  await p.click('#rankReset');await p.click('#rankResetOk');await p.waitForTimeout(150);
+  ok(pre+'ranking: wyczyszczone wszystko, każdy ma 1000',await ev(`Object.keys(viewState().ranking).length===0&&Object.keys(viewState().game).length===0&&viewState().players.every(p=>p.chips===1000)&&/Ranking pojawi się/.test($('rankList').textContent)`));
+  await p.click('[data-close="rankBox"]');
   // tutorial full run
   await p.click('#btnMenu');await p.click('#tutMenu');await p.waitForTimeout(300);
   let steps=0;for(;steps<20;steps++){const nx=await p.$('[data-tut="next"]');if(!nx)break;await nx.click();await p.waitForTimeout(60)}

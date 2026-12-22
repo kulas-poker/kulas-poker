@@ -81,7 +81,7 @@ export function handleAction({ publicState, secret, uid, action, args = {}, isAd
     case 'reset': archive = G.endGame(s, now); done = true; break;
     case 'closeTable': if (!s.players.length && !s.gameStart) break; archive = G.closeTable(s, now); done = true; break;
     case 'keepOpen': done = !!s.keepOpen !== !!args.on; s.keepOpen = !!args.on; break; // owner: do not close the table when I am gone
-    case 'resetRanking': done = G.resetRanking(s); break;
+    case 'resetRanking': done = G.resetRanking(s, !!args.all); break;
     case 'addBot': done = G.addBot(s); if (!done) return { ok: false, error: 'Stół jest pełny.' }; break;
     case 'removeBots': done = G.removeBots(s, now); break;
     case 'botMove': done = G.botMove(s, now); break;   // anyone at the table may nudge a bot; the server decides its move

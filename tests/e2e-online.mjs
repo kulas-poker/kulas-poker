@@ -238,6 +238,11 @@ await D.click('#closeConfirm'); await sleep(900);
 ok('zamknięcie stołu: wszyscy wstali', (await ev(B, `viewState().players.length`)) === 0 && (await ev(D, `viewState().players.length`)) === 0);
 ok('zamknięcie stołu: gra jest w historii', (await ev(B, `KP.history().then(l=>l.length)`)) >= 1);
 ok('zamknięcie stołu: ranking zachowany', (await ev(B, `JSON.stringify(viewState().ranking)`)) === rankBefore && rankBefore.length > 20);
+for (const p of [B, D]) if (await p.isVisible('#logBox')) await p.click('#logBox [data-close="logBox"]');
+// owner clears the all-time ranking together with the history (checkbox); other phones see it too
+ok('zwykły gracz nie może wyczyścić rankingu', (await ev(B, `KP.send('resetRanking',{all:true}).then(r=>r.ok)`)) === false && (await ev(B, `Object.keys(viewState().ranking||{}).length`)) > 0);
+await ev(D, `$('clearHistBtn').click();$('chYes').click();$('chRank').checked=true;$('chCodeInput').value='9999';$('chGo').click()`); await sleep(900); // the table is closed, so the "sit down" window is on top
+ok('historia z zaznaczonym rankingiem: ranking pusty także u innych', (await ev(B, `Object.keys(viewState().ranking||{}).length`)) === 0);
 ok('brak błędów JavaScript', errs.length === 0, errs.slice(0, 3).join(' | '));
 
 await browser.close(); server.close();
