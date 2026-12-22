@@ -113,6 +113,40 @@ for (let k = 0; k < 3000; k++) {
   for (let i = 0; i < 3000; i++) { run([6000, 1500]); run([1500, 6000]); run([6000, 1500, 3000]); run([6000, 1500, 3000, 800]); run([6000, 1500, 3000, 2000], 3); run([2000, 2000, 500]); }
   console.log(`Pule boczne: ${sp} rozdań all-in sprawdzonych`);
 }
+// getting up and sitting down again keeps the same chips; a new game starts everyone at 1000
+{
+  const s = L.newState(); ['a','b','c'].forEach((id, i) => L.joinPlayer(s, id, ['Paweł Kulczyk', 'Paweł Nowak', 'Ania Lis'][i]));
+  ok(L.nm(s, 'a') === 'Paweł K.' && L.nm(s, 'b') === 'Paweł N.' && L.nm(s, 'c') === 'Ania', 'same first names are told apart');
+  L.startHand(s, 0); let g = 0;
+  while (L.handActive(s) && g++ < 20) L.act(s, s.hand.toAct, s.hand.toAct === 'a' ? 'fold' : 'allin', 0, 1) || L.act(s, s.hand.toAct, 'call', 0, 1);
+  const before = Object.fromEntries(s.players.map(p => [p.id, p.chips]));
+  ['a', 'b', 'c'].forEach(id => { L.leavePlayer(s, id, 2); L.joinPlayer(s, id, 'Gracz ' + id); ok(L.P(s, id).chips === before[id], 'chips kept after leaving and coming back'); });
+  L.endGame(s, 3); ok(s.players.every(p => p.chips === L.START), 'new game: 1000 each');
+  L.leavePlayer(s, 'a', 4); L.joinPlayer(s, 'a', 'Gracz a'); ok(L.P(s, 'a').chips === L.START, 'no leftovers from the previous game');
+}
+// closing the table: saved, ranking kept, nobody left; also in the middle of a hand
+{
+  const s = L.newState(); ['a','b'].forEach(id => L.joinPlayer(s, id, id.toUpperCase() + ' X')); L.startHand(s, 0); L.act(s, s.hand.toAct, 'fold', 0, 1); L.startHand(s, 9000);
+  const rank = JSON.stringify(s.ranking), rec = L.closeTable(s, 9999);
+  ok(rec && rec.hands === 1 && rec.players.reduce((a, p) => a + p.net, 0) === 0 && s.players.length === 0 && !s.hand && JSON.stringify(s.ranking) === rank, 'close table');
+  L.joinPlayer(s, 'a', 'A X'); ok(L.P(s, 'a').chips === L.START, 'fresh start after closing');
+}
+// everybody folds to a bet: the part nobody called goes back, the pot is only what was really in play
+{
+  const s = L.newState(); ['a','b'].forEach(id => L.joinPlayer(s, id, id.toUpperCase() + ' X')); L.startHand(s, 0);
+  const f = s.hand.toAct; L.act(s, f, 'raise', 300, 1); L.act(s, s.hand.toAct, 'fold', 0, 1);
+  ok(s.hand.result.winners[0].amount === 20 && L.P(s, f).chips === 1010, 'uncalled bet is returned, 10 won');
+}
+// two winners of separate side pots with the same kind of hand are not a tie; a split pot is
+{
+  const play = (holes, board, stacks) => { const s = L.newState(); Object.keys(holes).forEach(id => L.joinPlayer(s, id, id.toUpperCase() + ' X')); s.players.forEach(p => p.chips = stacks[p.id]); L.startHand(s, 0);
+    let g = 0; while (L.handActive(s) && s.hand.stage === 'preflop' && g++ < 3) { s.hand.hole = holes; const live = s.hand; if (Object.values(live.st).filter(x => x.allIn).length === 2) { s.hand.board = board.slice(); s.hand.stage = 'river'; } L.act(s, s.hand.toAct, 'allin', 0, 1); } return s.hand.result; };
+  const B = ['2s', '7h', '9d', 'Jc', '3s'];
+  const side = play({ a: ['As', 'Ah'], b: ['Ks', 'Kh'], c: ['4d', '5d'] }, B, { a: 100, b: 500, c: 500 });
+  ok(side.winners.length === 2 && side.tie === false, 'side pots are not a tie');
+  const split = play({ a: ['As', 'Kh'], b: ['Ad', 'Ks'], c: ['4d', '5d'] }, B, { a: 500, b: 500, c: 500 });
+  ok(split.tie === true && split.winners.every(w => /as/.test(w.label)), 'split pot is a tie, with the full name of the hand');
+}
 // test bots: never stuck, never an illegal move, chips always add up, wait 5 s, only move for themselves
 {
   const s = L.newState(); L.joinPlayer(s, 'human', 'Paweł K');

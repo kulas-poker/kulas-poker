@@ -15,11 +15,15 @@ async function introTest(){
   await p.goto(base+'?nointro');await p.waitForTimeout(300);
   ok('intro: ?nointro go wyłącza',await p.evaluate(`!document.getElementById('intro')`));
   await p.goto(base+'?intro');await p.waitForTimeout(1500);
+  // the browser on GitHub has no H.264: there the app must simply open without the film
+  const h264=await p.evaluate(`document.createElement('video').canPlayType('video/mp4; codecs="avc1.640028"')!==''`);
+  if(h264){
   ok('intro gra przy starcie aplikacji',await p.evaluate(`!!document.getElementById('intro')&&KP_INTRO.playing`));
-  ok('intro rysuje obraz (nie jest pusty)',await p.evaluate(`(()=>{const c=document.querySelector('#intro canvas'),g=c.getContext('2d');const d=g.getImageData(0,0,c.width,c.height).data;let lit=0;for(let i=0;i<d.length;i+=4*97)if(d[i]+d[i+1]+d[i+2]>60)lit++;return lit>50})()`));
+  ok('intro rysuje obraz (nie jest pusty)',await p.evaluate(`(()=>{const v=document.querySelector('#intro video'),c=document.createElement('canvas');c.width=180;c.height=390;const g=c.getContext('2d');g.drawImage(v,0,0,180,390);const d=g.getImageData(0,0,c.width,c.height).data;let lit=0;for(let i=0;i<d.length;i+=4*97)if(d[i]+d[i+1]+d[i+2]>60)lit++;return lit>50})()`));
   await p.mouse.click(200,400);await p.waitForTimeout(700);
   ok('dotknięcie pomija intro',await p.evaluate(`!document.getElementById('intro')`));
-  await p.goto(base+'?intro');await p.waitForTimeout(8200);
+  } else { await p.waitForTimeout(4500); ok('bez obsługi filmu aplikacja otwiera się od razu',await p.evaluate(`!document.getElementById('intro')`)); }
+  await p.goto(base+'?intro');await p.waitForTimeout(9500);
   ok('intro samo znika po końcu',await p.evaluate(`!document.getElementById('intro')`));
   ok('intro bez błędów',errs.length===0,errs.join(' | '));
   await b.close();
@@ -111,7 +115,8 @@ async function run(width,height,label){
   await p.click('[data-a="deal"]');await p.waitForTimeout(250);
   ok(pre+'nowe rozdanie startuje',await ev(`viewState().hand.no===${no}+1`));
   ok(pre+'animacja tasowania widoczna',await ev(`!!document.querySelector('.shuffler')`));
-  ok(pre+'tasowanie: 18 kart w nowym wzorze, karty animowane',await ev(`(()=>{const c=[...document.querySelectorAll('.shuffler .cb')];return c.length===18&&c.every(x=>x.getAnimations().length===1)&&getComputedStyle(c[0]).backgroundImage.includes('radial-gradient')})()`));
+  ok(pre+'tasowanie: jeden z 20 układów, obraz nie jest pusty',await ev(`(()=>{const c=document.querySelector('.shuffler');const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=3;i<d.length;i+=40)if(d[i]>200)n++;return +c.dataset.routine>=1&&+c.dataset.routine<=20&&n>20})()`));
+  ok(pre+'krupierka stoi przy stole',await ev(`!!document.querySelector('.dealer-her svg')`));
   ok(pre+'rozdawanie od gracza po lewej rozdającego, po 1 karcie w 2 kółkach',await ev(`(()=>{const h=viewState().hand,n=h.order.length,seq=dealPlan.seq;
     if(seq[0]!==h.order[(h.order.indexOf(h.dealer)+1)%n]) return false;
     const t=[];for(let c=0;c<2;c++)seq.forEach(id=>t.push(dealDelay(id,c)));return t.every((v,i)=>i===0||v>t[i-1])})()`));
@@ -120,12 +125,21 @@ async function run(width,height,label){
   ok(pre+'po tasowaniu moje 2 karty w panelu',await ev(`document.querySelectorAll('.mycards .card').length===2`));
   ok(pre+'karty bez duplikatów',await ev(`(()=>{const h=viewState().hand;const a=h.board.concat(...Object.values(h.hole));return new Set(a).size===a.length})()`));
   // fold path
-  r=await botsUntilMe(); if(r==='me'){await p.click('[data-a="fold"]');await p.waitForTimeout(100);ok(pre+'FOLD działa',await ev('viewState().hand.st[me].folded'))}
+  r=await botsUntilMe(); if(r==='me'){await p.click('[data-a="fold"]');await p.waitForTimeout(80);await p.click('[data-a="fold"].sure',{timeout:400}).catch(()=>{});await p.waitForTimeout(100);ok(pre+'FOLD działa',await ev('viewState().hand.st[me].folded'))}
   await botsUntilMe();
   // all-in + bust + rebuy
   await ev(`(()=>{state=JSON.parse(JSON.stringify(state));state.hand.result.at=0})()`);
   await ev(`mutate((s,now)=>{P(s,me).chips=40;return startHand(s,now)})`);await p.waitForTimeout(2300);
-  r=await botsUntilMe(); if(r==='me'){await p.click('[data-a="allin"]');await p.waitForTimeout(100);ok(pre+'ALL-IN stawia wszystko',await ev('viewState().hand.st[me].allIn'))}
+  r=await botsUntilMe(); { await ev('startDemo()');await p.waitForTimeout(300);await ev('clearTimeout(demoTimer)');await p.waitForTimeout(200); r='me';
+    const min=await ev(`viewState().hand.currentBet+viewState().hand.minRaise-viewState().hand.st[me].bet`);
+    await p.click('.quick [data-quick]');
+    ok(pre+'szybka kwota „Min” ustawia najmniejsze podbicie',await ev(`betAmt===${min}&&$('midAct').dataset.a==='bet'`),String(min));
+    await ev(`lastBarKey='';render()`); ok(pre+'odświeżenie ekranu nie kasuje kwoty',await ev(`betAmt===${min}&&$('betInput').value==='${min}'`));
+    await p.click('[data-clear]'); await p.click('[data-a="allin"]'); await p.waitForTimeout(80);
+    ok(pre+'ALL-IN pyta „Na pewno?”',await ev(`viewState().hand.toAct===me&&!viewState().hand.st[me].allIn&&/Na pewno/.test(document.querySelector('[data-a="allin"]').textContent)`));
+    await ev(`sureFor=''`);
+  }
+  if(r==='me'){await p.click('[data-a="allin"]');await p.waitForTimeout(80);await p.click('[data-a="allin"].sure',{timeout:400}).catch(()=>{});await p.waitForTimeout(100);ok(pre+'ALL-IN stawia wszystko',await ev('viewState().hand.st[me].allIn'))}
   // make bots fold so hand ends fast
   for(let i=0;i<80;i++){const st=await ev(`(()=>{const s=viewState();return handActive(s)?s.hand.toAct:'end'})()`);if(st==='end')break;await ev(`mutate((s,now)=>{const h=s.hand,id=h.toAct,t=h.currentBet-h.st[id].bet;return act(s,id,t>0?'call':'check',0,now)})`)}
   await ev(`mutate(s=>{P(s,me).chips=0;s.hand.result.at=0;return true})`);await p.waitForTimeout(150);
@@ -147,7 +161,7 @@ async function run(width,height,label){
     await p.click('[data-a="back"]');await p.waitForTimeout(150);
   }
   await botsUntilMe(); await ev(`(()=>{state=JSON.parse(JSON.stringify(state));if(state.hand&&state.hand.result)state.hand.result.at=0})()`);
-  if(await ev('handActive(viewState())&&viewState().hand.toAct===me')){await p.click('[data-a="fold"]');await p.waitForTimeout(100)}
+  if(await ev('handActive(viewState())&&viewState().hand.toAct===me')){await p.click('[data-a="fold"]');await p.waitForTimeout(80);await p.click('[data-a="fold"].sure',{timeout:400}).catch(()=>{});await p.waitForTimeout(100)}
   await p.click('[data-a="away"]');await p.waitForTimeout(150);
   ok(pre+'„Odejdź od stołu” i przycisk „Usiądź”',await ev('P(viewState(),me).away')&&await p.isVisible('[data-a="back"]'));
   await p.click('[data-a="back"]');await p.waitForTimeout(150);
@@ -208,7 +222,7 @@ async function run(width,height,label){
   ok(pre+'samouczek przechodzi wszystkie kroki',steps===14&&await ev('tut===null'),`kroków ${steps+1}`);
   // dealer voice: catch what she would say
   await ev('startDemo()');await p.waitForTimeout(300);
-  await ev(`window.__said=[];VOICE.on=true;muted=false;speechSynthesis.speak=u=>{__said.push(u.text);setTimeout(()=>u.onend&&u.onend(),0)}`);
+  await ev(`window.__said=[];VOICE.on=true;muted=false;VOICE.hook=t=>__said.push(t)`);
   await botsUntilMe();
   const toCallMe=await ev(`viewState().hand.currentBet-viewState().hand.st[me].bet`);
   await p.click(toCallMe>0?'[data-a="call"]':'[data-a="check"]');await p.waitForTimeout(250);

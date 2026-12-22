@@ -54,7 +54,7 @@ ok('karty graczy różne', new Set(allCards).size === allCards.length);
 ok('karty w panelu po tasowaniu', (await Promise.all([A, B, C].map(p => ev(p, `document.querySelectorAll('.mycards .card:not(.back)').length`)))).every(n => n === 2));
 const raw = await Promise.all([A, B, C].map(p => ev(p, 'JSON.stringify(state)')));
 ok('cudze karty nie docierają nawet do telefonu', hands.every((h, i) => [0, 1, 2].filter(k => k !== i).every(k => hands[k].mine.every(c => !raw[i].includes(`"${c}"`)))));
-await sleep(1200);
+await sleep(2400);
 ok('każdy widzi, co ma z kartami na stole (tylko swoje)', await ev(B, `(()=>{const h=viewState().hand,el=document.querySelector('#controls .myhand b');return !!el&&el.textContent===handLabel(h.hole[me].concat(visibleBoard(h)))})()`) && await ev(A, `!document.querySelector('#controls .myhand')||document.querySelector('#controls .myhand b').textContent===handLabel(viewState().hand.hole[me].concat(visibleBoard(viewState().hand)))`), await ev(B, `JSON.stringify([document.querySelector('#controls .myhand')?.outerHTML, viewState().hand.hole[me], visibleBoard(viewState().hand), dealDelay(me,1)])`));
 // the same name on another phone = the same account (seat, chips and cards); letters' case and Polish letters do not matter
 const B2 = await player('Bartek2');
@@ -118,7 +118,7 @@ const finishHand = async () => { for (let i = 0; i < 40; i++) {
   const st = await ev(A, `(()=>{const s=viewState();return s.hand&&!s.hand.result?s.hand.toAct:'end'})()`); if (st === 'end') return;
   const ids = await Promise.all([A, B, C].map(p => ev(p, 'me'))); const p = [A, B, C][ids.indexOf(st)];
   await p.click('[data-a="call"],[data-a="check"]'); await sleep(250); } };
-if (await ev(C, 'viewState().hand.toAct===me')) { await C.click('[data-a="fold"]'); await sleep(300); }
+if (await ev(C, 'viewState().hand.toAct===me')) { await C.click('[data-a="fold"]');await C.waitForTimeout(80);await C.click('[data-a="fold"].sure',{timeout:400}).catch(()=>{}); await sleep(300); }
 await C.click('[data-a="away"]'); await sleep(400);
 ok('„Odejdź od stołu” → panel z przyciskiem „Usiądź”', await C.isVisible('[data-a="back"]'));
 ok('inni widzą, że obserwuje', await ev(A, `!!P(viewState(),${JSON.stringify(await ev(C,'me'))}).away && document.body.textContent.includes('obserwuje')`));
@@ -228,6 +228,16 @@ ok('rozdanie z botami dochodzi do końca', finished);
 await D.click('#btnMenu'); await sleep(200); await D.click('#removeBotsBtn'); await sleep(600);
 ok('właściciel usuwa boty', (await ev(B, `viewState().players.filter(p=>p.bot).length`)) === 0);
 await D.click('[data-close="menuBox"]');
+
+// the owner closes the table: results saved, ranking kept, everybody gets up
+const rankBefore = await ev(D, `JSON.stringify(viewState().ranking)`);
+ok('zwykły gracz nie może zamknąć stołu', (await ev(B, `KP.send('closeTable',{}).then(r=>r.ok)`)) === false);
+await D.click('#btnMenu'); await sleep(150); await D.click('#closeBtn'); await sleep(100);
+ok('zamknięcie stołu najpierw pyta', await ev(D, `!$('closeConfirm').hidden && viewState().players.length > 0`));
+await D.click('#closeConfirm'); await sleep(900);
+ok('zamknięcie stołu: wszyscy wstali', (await ev(B, `viewState().players.length`)) === 0 && (await ev(D, `viewState().players.length`)) === 0);
+ok('zamknięcie stołu: gra jest w historii', (await ev(B, `KP.history().then(l=>l.length)`)) >= 1);
+ok('zamknięcie stołu: ranking zachowany', (await ev(B, `JSON.stringify(viewState().ranking)`)) === rankBefore && rankBefore.length > 20);
 ok('brak błędów JavaScript', errs.length === 0, errs.slice(0, 3).join(' | '));
 
 await browser.close(); server.close();

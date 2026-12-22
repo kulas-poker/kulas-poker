@@ -38,6 +38,7 @@ function best7(cards){
 // what a player has right now, in words ("Para asów", "Strit do damy"); works from 2 cards (before the flop) to 7
 const R_GEN={2:'dwójek',3:'trójek',4:'czwórek',5:'piątek',6:'szóstek',7:'siódemek',8:'ósemek',9:'dziewiątek',10:'dziesiątek',11:'waletów',12:'dam',13:'króli',14:'asów'};
 const R_NOM={2:'dwójki',3:'trójki',4:'czwórki',5:'piątki',6:'szóstki',7:'siódemki',8:'ósemki',9:'dziewiątki',10:'dziesiątki',11:'walety',12:'damy',13:'króle',14:'asy'};
+const R_LOC={2:'dwójkach',3:'trójkach',4:'czwórkach',5:'piątkach',6:'szóstkach',7:'siódemkach',8:'ósemkach',9:'dziewiątkach',10:'dziesiątkach',11:'waletach',12:'damach',13:'królach',14:'asach'};
 const R_ONE={2:'dwójka',3:'trójka',4:'czwórka',5:'piątka',6:'szóstka',7:'siódemka',8:'ósemka',9:'dziewiątka',10:'dziesiątka',11:'walet',12:'dama',13:'król',14:'as'};
 const R_TO={5:'piątki',6:'szóstki',7:'siódemki',8:'ósemki',9:'dziewiątki',10:'dziesiątki',11:'waleta',12:'damy',13:'króla',14:'asa'};
 function handLabel(cards){
@@ -51,7 +52,7 @@ function handLabel(cards){
   switch(b.cat){
     case 8: return b.top===14?'Poker królewski':'Poker do '+R_TO[b.top];
     case 7: return 'Kareta '+R_GEN[g[0]];
-    case 6: return `Full: ${R_NOM[g[0]]} na ${R_GEN[g[1]]}`;
+    case 6: return `Full: ${R_NOM[g[0]]} na ${R_LOC[g[1]]}`;
     case 5: return 'Kolor do '+R_TO[b.r[0]];
     case 4: return 'Strit do '+R_TO[b.top];
     case 3: return 'Trójka: '+R_NOM[g[0]];
@@ -66,7 +67,13 @@ function migrate(s){
   if(s.v!==VERSION){ s.v=VERSION; s.sb=5; s.bb=10; s.hand=null; s.players.forEach(p=>p.chips=START); s.log=(s.log||[]).concat('Nowa gra: każdy ma 1000 żetonów.').slice(-40); }
 }
 function P(s,id){return s.players.find(p=>p.id===id)}
-function nm(s,id){const p=P(s,id);return p?p.name.split(' ')[0]:'Gracz'}
+// first name; when two people at the table share it, also the first letter of the surname ("Paweł K.")
+function nm(s,id){
+  const p=P(s,id); if(!p) return 'Gracz';
+  const parts=p.name.split(' '), first=parts[0], same=x=>x.toLocaleLowerCase('pl');
+  const twin=s.players.some(o=>o.id!==id&&same(o.name.split(' ')[0])===same(first));
+  return twin&&parts.length>1?`${first} ${parts[parts.length-1][0].toUpperCase()}.`:first;
+}
 function addLog(s,t){s.log=(s.log||[]).concat(t).slice(-80)}
 function nextIn(list,fromId,order){const n=order.length,i=order.indexOf(fromId);for(let k=1;k<=n;k++){const id=order[((i+k)%n+n)%n];if(list.includes(id))return id}return null}
 function commit(s,id,amt){const h=s.hand,p=P(s,id),st=h.st[id];amt=Math.max(0,Math.min(amt,p?p.chips:0));if(p)p.chips-=amt;st.bet+=amt;st.total+=amt;h.pot+=amt;if(p&&p.chips===0)st.allIn=true;return amt}
@@ -114,9 +121,10 @@ function statRow(map,s,id){
 }
 function recordHand(s,h,winAmt){
   s.ranking=s.ranking||{}; s.game=s.game||{};
+  const maps=h.order.some(id=>isBot(s,id))?[s.game]:[s.ranking,s.game]; // hands with test bots stay out of the all-time ranking
   h.order.forEach(id=>{
     const delta=(winAmt[id]||0)-h.st[id].total;
-    [s.ranking,s.game].forEach(map=>{
+    maps.forEach(map=>{
       const r=statRow(map,s,id); r.hands++;
       if(delta>0) r.won+=delta; else r.lost+=-delta;
       if(winAmt[id]){r.wins++;r.best=Math.max(r.best,winAmt[id])}
@@ -189,8 +197,17 @@ function act(s,id,type,amount,now){
   proceed(s,id,now);
   return true;
 }
+// the part of a bet nobody matched goes straight back to its owner: it was never at risk, so it is not "won"
+function returnUncalled(s){
+  const h=s.hand, tots=h.order.map(id=>h.st[id].total).sort((x,y)=>y-x), topId=h.order.find(id=>h.st[id].total===tots[0]);
+  if(tots.length<2||tots[0]<=tots[1]) return null;
+  const back=tots[0]-tots[1]; h.st[topId].total-=back; h.pot-=back;
+  const p=P(s,topId); if(p) p.chips+=back;
+  return {id:topId,amount:back};
+}
 function winAll(s,id){
-  const h=s.hand,p=P(s,id),amt=h.pot; if(p)p.chips+=amt;
+  const h=s.hand,p=P(s,id); h.uncalled=returnUncalled(s);
+  const amt=h.pot; if(p)p.chips+=amt;
   h.result={showdown:false,winners:[{id,amount:amt,hand:null}],at:h.clock||Date.now()}; h.stage='done'; h.toAct=null;
   addLog(s,`${nm(s,id)} zgarnia ${amt} (reszta spasowała).`);
   revealAll(s);
@@ -200,13 +217,8 @@ function showdown(s){
   const five={};
   live.forEach(id=>{const r=best7(h.hole[id].concat(h.board));sc[id]=r.score;names[id]=r.name;five[id]=r.cards});
   // like in a real game: the part of a bet nobody could match goes straight back to its owner (it is not "won")
-  const tots=h.order.map(id=>h.st[id].total).sort((x,y)=>y-x), topId=h.order.find(id=>h.st[id].total===tots[0]);
-  h.refund=null;
-  if(tots.length>1&&tots[0]>tots[1]){
-    const back=tots[0]-tots[1]; h.st[topId].total-=back; if(typeof h.pot==='number') h.pot-=back;
-    const p=P(s,topId); if(p) p.chips+=back; h.refund={id:topId,amount:back};
-    addLog(s,`${nm(s,topId)}: zwrot ${back} (nikt nie mógł tego sprawdzić)`);
-  }
+  h.refund=returnUncalled(s);
+  if(h.refund) addLog(s,`${nm(s,h.refund.id)}: zwrot ${h.refund.amount} (nikt nie mógł tego sprawdzić)`);
   const n=h.order.length, di=h.order.indexOf(h.dealer);
   const pos=id=>((h.order.indexOf(id)-di-1)%n+n)%n;
   const levels=[...new Set(h.order.map(id=>h.st[id].total).filter(t=>t>0))].sort((a,b)=>a-b);
@@ -221,10 +233,12 @@ function showdown(s){
     for(let i=0;rem>0;i=(i+1)%ws.length){const x=Math.min(UNIT,rem);won[ws[i]]+=x;rem-=x}
   }
   if(carry){const top=Math.max(...live.map(id=>sc[id]));const w=live.find(id=>sc[id]===top);won[w]=(won[w]||0)+carry}
-  const winners=Object.entries(won).map(([id,amount])=>{const p=P(s,id);if(p)p.chips+=amount;return {id,amount,hand:names[id]}});
+  const winners=Object.entries(won).map(([id,amount])=>{const p=P(s,id);if(p)p.chips+=amount;return {id,amount,hand:names[id],label:handLabel(h.hole[id].concat(h.board))}});
+  // a real tie: everyone who won holds an equally strong hand (two winners of separate side pots are not a tie)
+  const tie=winners.length>1&&winners.every(w=>sc[w.id]===sc[winners[0].id]);
   const best={}; winners.forEach(w=>best[w.id]=five[w.id]);
-  h.result={showdown:true,winners,hands:names,best,refund:h.refund,at:h.clock||Date.now()}; h.stage='showdown'; h.toAct=null;
-  winners.forEach(w=>addLog(s,`${nm(s,w.id)} wygrywa ${w.amount} · ${w.hand}`));
+  h.result={showdown:true,winners,tie,hands:names,best,refund:h.refund,at:h.clock||Date.now()}; h.stage='showdown'; h.toAct=null;
+  winners.forEach(w=>addLog(s,`${nm(s,w.id)} wygrywa ${w.amount} · ${w.label}`));
   revealAll(s);
 }
 function foldOut(s,id,now){
@@ -242,6 +256,9 @@ function joinPlayer(s,id,name){
   if(s.game&&s.game[id]) delete s.game[id].leftAt;
   const p=P(s,id); if(p){p.name=name;return true}
   if(s.players.length>=MAXP) return false;
+  // someone who got up and sits down again in the same game gets back exactly what they left with (not a fresh 1000)
+  const old=s.left&&s.left[id];
+  if(old){ delete s.left[id]; s.players.push({id,name,chips:old.chips,buyins:old.buyins}); addLog(s,`${name} wraca do stołu i ma ${old.chips} żetonów, tak jak przy wyjściu.`); return true; }
   s.players.push({id,name,chips:START,buyins:1}); addLog(s,`${name} siada przy stole.`);
   return true;
 }
@@ -250,6 +267,7 @@ function leavePlayer(s,id,now,byOwner=false){
   foldOut(s,id,now);
   addLog(s,byOwner?`Właściciel usunął ${p.name} od stołu.`:`${p.name.split(' ')[0]} wstaje od stołu.`);
   if(s.game&&s.game[id]) s.game[id].leftAt=now; // left before the end of the game
+  if(!p.bot&&s.game&&s.game[id]){s.left=s.left||{};s.left[id]={chips:p.chips,buyins:p.buyins||1}}
   s.players=s.players.filter(x=>x.id!==id);
   return true;
 }
@@ -258,7 +276,7 @@ function rebuy(s,id){
   if(handActive(s)&&s.hand.st[id]&&!s.hand.st[id].folded) return false;
   p.chips=START; p.buyins=(p.buyins||1)+1;
   s.ranking=s.ranking||{}; s.game=s.game||{};
-  [s.ranking,s.game].forEach(m=>{const r=statRow(m,s,id); r.rebuys=(r.rebuys||0)+1});
+  (s.players.some(x=>x.bot)?[s.game]:[s.ranking,s.game]).forEach(m=>{const r=statRow(m,s,id); r.rebuys=(r.rebuys||0)+1});
   addLog(s,`${nm(s,id)} dokupuje ${START} żetonów (100 zł).`);
   return true;
 }
@@ -309,7 +327,7 @@ function setAutoFold(s,id,on,now){
 function gameRecord(s,now){
   const rows=Object.entries(s.game||{}).filter(([,r])=>r.hands>0||r.rebuys>0);
   if(!rows.length) return null;
-  return {startedAt:s.gameStart||now, endedAt:now, hands:s.gameHands||0,
+  return {startedAt:s.gameStart||now, endedAt:now, hands:Math.max(0,(s.gameHands||0)-(handActive(s)?1:0)),
     players:rows.map(([id,r])=>({id,name:r.name||'Gracz',net:(r.won||0)-(r.lost||0),won:r.won||0,lost:r.lost||0,
       hands:r.hands||0,wins:r.wins||0,best:r.best||0,rebuys:r.rebuys||0,leftAt:r.leftAt||null}))
       .sort((a,b)=>b.net-a.net)};
@@ -333,8 +351,15 @@ function endGame(s,now){
   if(rec) addLog(s,`Poprzednia gra zapisana w historii (${rec.hands} rozdań).`);
   return rec;
 }
+// the evening is over: the game goes to the history, the ranking stays up to date and everyone gets up from the table
+function closeTable(s,now){
+  const rec=endGame(s,now);
+  s.players=[]; s.left={}; s.dealerId=null; s.closedAt=now;
+  addLog(s,'Stół zamknięty. Wyniki są zapisane w historii i rankingu.');
+  return rec;
+}
 function resetGame(s){
-  s.players.forEach(p=>{p.chips=START;p.buyins=1}); s.game={}; s.gameStart=null; s.gameHands=0; s.hand=null; s.log=[];
+  s.players.forEach(p=>{p.chips=START;p.buyins=1}); s.game={}; s.left={}; s.gameStart=null; s.gameHands=0; s.hand=null; s.log=[];
   addLog(s,`Nowa gra. Wszyscy mają po ${START} żetonów.`); return true;
 }
 // ---------- test bots (owner only) ----------
@@ -439,4 +464,4 @@ function resetRanking(s){ s.ranking={}; addLog(s,'Ranking wszechczasów został 
 export {ZL_PER_CHIP,START,UNIT,MAXP,SKIP_MS,VERSION,BOT_MS,botId,isBot,addBot,removeBots,readyBots,equity,botDecide,botMove,DENOMS,LEVELS,RANKS,SUITS,CAT,HL_MS,
   freshDeck,rnd,shuffle,eval5,best7,newState,migrate,P,nm,addLog,nextIn,commit,handActive,breakdown,
   startHand,drawCard,dealStreet,cardTxt,statRow,recordHand,revealAll,proceed,act,winAll,showdown,foldOut,
-  handLabel,settle,canRaise,joinPlayer,leavePlayer,rebuy,sitOut,sitIn,setAutoFold,autoFoldTurn,gameRecord,endGame,showCards,dealHand,timeoutFold,setBlinds,resetGame,resetRanking};
+  handLabel,settle,canRaise,joinPlayer,leavePlayer,rebuy,sitOut,sitIn,setAutoFold,autoFoldTurn,gameRecord,endGame,closeTable,showCards,dealHand,timeoutFold,setBlinds,resetGame,resetRanking};

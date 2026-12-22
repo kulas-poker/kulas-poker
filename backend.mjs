@@ -9,11 +9,14 @@ export function createBackend(cfg) {
   let account = null; // the player's account (one per full name); the same on every phone
   let pin = null;
   let tableCode = null;
+  let skew = 0, bestTrip = Infinity; // server clock minus this phone's clock (from the quickest answer so far)
+  const setSkew = (now, t0) => { const t1 = Date.now(), trip = t1 - t0; if (now && trip < bestTrip + 40) { bestTrip = Math.min(bestTrip, trip); skew = Math.round(now - (t0 + t1) / 2); if (Math.abs(skew) < 400) skew = 0; } };
   try { pin = localStorage.getItem('kp-admin-pin'); } catch (_) {}
 
   const toMsg = r => ({ uid: r.uid, name: r.name, kind: r.kind, text: r.text, sticker: r.sticker, gif: r.gif, at: Date.parse(r.at) });
 
   async function call(action, args = {}, withPin = pin) {
+    const t0 = Date.now();
     const { data, error } = await sb.functions.invoke('game', { body: { action, args, pin: withPin || undefined } });
     if (error) {
       let body = null;
@@ -21,6 +24,7 @@ export function createBackend(cfg) {
       if (body && body.error) return { ok: false, error: body.error };
       throw error;
     }
+    if (data && data.now) setSkew(data.now, t0);
     if (data && data.account) account = data.account;
     return data || { ok: false };
   }
@@ -40,6 +44,7 @@ export function createBackend(cfg) {
     },
     send: (action, args) => call(action, args),
     account: () => account || uid,
+    skew: () => skew,
     async restoreAdmin() {
       if (!pin) return false;
       const r = await call('adminCheck', {}, pin).catch(() => ({ ok: false }));
@@ -83,9 +88,12 @@ export function createBackend(cfg) {
 
     subscribe({ onState, onChat, onPhotos, onGifs, onStatus, onPresence }) {
       let chat = [], photos = {}, gifs = [];
+      let version = -1, joined = false, ch = null, retry = 0;
+      const gotState = (state, v) => { if (v !== undefined && v !== null) { if (v <= version) return; version = v; } onState(state); }; // an older answer must not undo a newer move
       const loadState = async () => {
-        const { data } = await sb.from('games').select('state').eq('id', TABLE).maybeSingle();
-        onState(data ? data.state : null);
+        const { data, error } = await sb.from('games').select('state, version').eq('id', TABLE).maybeSingle();
+        if (error) return; // a hiccup in the connection is not an empty table
+        gotState(data ? data.state : null, data ? data.version : undefined);
       };
       const loadChat = async () => {
         const { data } = await sb.from('chat').select('*').order('id', { ascending: false }).limit(120);
@@ -102,10 +110,12 @@ export function createBackend(cfg) {
       const all = () => Promise.all([loadState(), loadChat(), loadPhotos(), loadGifs()]).catch(() => {});
 
       // presence: who has the app open right now (a closed browser drops out after a few seconds)
-      const ch = sb.channel('kulas', { config: { presence: { key: account || uid } } });
-      ch.on('presence', { event: 'sync' }, () => { onPresence && onPresence(Object.keys(ch.presenceState())); })
+      const connect = () => {
+      if (ch) { const old = ch; ch = null; sb.removeChannel(old).catch(() => {}); }
+      const me = ch = sb.channel('kulas', { config: { presence: { key: account || uid } } });
+      me.on('presence', { event: 'sync' }, () => { if (me === ch && onPresence) onPresence(Object.keys(me.presenceState())); })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'games', filter: `id=eq.${TABLE}` },
-          p => { if (p.new && p.new.state) onState(p.new.state); })
+          p => { if (p.new && p.new.state) gotState(p.new.state, p.new.version); })
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat' },
           p => { chat = chat.concat(toMsg(p.new)).slice(-120); onChat(chat); })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' },
@@ -113,13 +123,23 @@ export function createBackend(cfg) {
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'gif_library' },
           p => { gifs = gifs.concat(p.new.path); onGifs(gifs); })
         .subscribe(status => {
-          if (status === 'SUBSCRIBED') { all(); onStatus && onStatus(true); ch.track({ at: Date.now() }).catch(() => {}); }
-          else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') onStatus && onStatus(false);
+          if (me !== ch) return;
+          if (status === 'SUBSCRIBED') { joined = true; retry = 0; all(); onStatus && onStatus(true); me.track({ at: Date.now() }).catch(() => {}); }
+          else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            const was = joined; joined = false; if (was || !retry) onStatus && onStatus(false);
+            setTimeout(() => { if (me === ch && !joined) connect(); }, Math.min(15000, 1500 * 2 ** retry++));
+          }
         });
+      };
+      connect();
       all();
-      // safety net: phones put apps to sleep, so re-read when the app comes back and every 20 s
-      document.addEventListener('visibilitychange', () => { if (!document.hidden) all(); });
-      setInterval(() => { if (!document.hidden) loadState(); }, 20000);
+      call('time').catch(() => {});
+      // safety net: phones put apps to sleep, so re-read when the app comes back; every 20 s, or every 3 s while the live line is down
+      const wake = () => { if (document.hidden) return; all(); if (!joined) connect(); };
+      document.addEventListener('visibilitychange', wake);
+      window.addEventListener('online', wake);
+      let ticks = 0;
+      setInterval(() => { ticks++; if (!document.hidden && (!joined || ticks % 7 === 0)) loadState().catch(() => {}); }, 3000);
     },
   };
 }

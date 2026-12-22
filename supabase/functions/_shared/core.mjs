@@ -46,7 +46,7 @@ export async function historyCodeOk(code, hashWanted = HISTORY_CODE_HASH) {
   return [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join('') === hashWanted;
 }
 
-const ADMIN_ACTIONS = new Set(['blinds', 'reset', 'resetRanking', 'kick', 'addBot', 'removeBots']);
+export const ADMIN_ACTIONS = new Set(['blinds', 'reset', 'resetRanking', 'kick', 'addBot', 'removeBots', 'closeTable', 'keepOpen']);
 
 // Returns {ok, error?, state?, secret?, holes?} where holes = {handNo, cards:{id:[c,c]}} when a new hand was dealt.
 export function handleAction({ publicState, secret, uid, action, args = {}, isAdmin = false, now = Date.now() }) {
@@ -55,7 +55,7 @@ export function handleAction({ publicState, secret, uid, action, args = {}, isAd
   const s = mergeState(publicState, secret);
   const prevNo = s.hand ? s.hand.no : null;
   const seated = !!G.P(s, uid);
-  const needSeat = !['join', 'timeout', 'botMove', 'blinds', 'reset', 'resetRanking', 'kick', 'addBot', 'removeBots'].includes(action);
+  const needSeat = !['join', 'timeout', 'botMove', 'blinds', 'reset', 'resetRanking', 'kick', 'addBot', 'removeBots', 'closeTable', 'keepOpen'].includes(action);
   if (needSeat && !seated) return { ok: false, error: 'Najpierw usiądź przy stole.' };
 
   let done = false;
@@ -79,6 +79,8 @@ export function handleAction({ publicState, secret, uid, action, args = {}, isAd
     case 'timeout': done = G.timeoutFold(s, now); break;
     case 'blinds': done = G.setBlinds(s, Number(args.sb), Number(args.bb)); break;
     case 'reset': archive = G.endGame(s, now); done = true; break;
+    case 'closeTable': if (!s.players.length && !s.gameStart) break; archive = G.closeTable(s, now); done = true; break;
+    case 'keepOpen': done = !!s.keepOpen !== !!args.on; s.keepOpen = !!args.on; break; // owner: do not close the table when I am gone
     case 'resetRanking': done = G.resetRanking(s); break;
     case 'addBot': done = G.addBot(s); if (!done) return { ok: false, error: 'Stół jest pełny.' }; break;
     case 'removeBots': done = G.removeBots(s, now); break;

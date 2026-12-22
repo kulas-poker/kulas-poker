@@ -12,12 +12,14 @@ const db = { accounts: new Map(), acc: new Map(), history: [], pub: null, secret
 const clients = new Set();
 const onlineUids = new Map(); // uid -> open pages (like Supabase presence)
 const push = (type) => { for (const res of clients) res.write(`data: ${type}\n\n`); };
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.mp4': 'video/mp4' };
 
 async function api(route, body, q) {
   if (route === 'send') {
     const { uid, action, pin } = body; let args = body.args || {};
     const isAdmin = String(pin || '') === ADMIN_PIN;
+    if (action === 'ownerHere' || action === 'ownerGone') return { ok: true, unchanged: true };
+    if (action === 'time') return { ok: true, now: Date.now() };
     if (action === 'clearHistory') {
       if (!isAdmin) return { ok: false, error: 'Tylko właściciel stołu może to zrobić.' };
       if (!(await historyCodeOk(args.code, TEST_HISTORY_HASH))) return { ok: false, error: 'Zły kod. Historia nie została usunięta.' };
