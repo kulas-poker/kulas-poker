@@ -80,7 +80,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-
 .felt i{position:absolute;left:0;right:0;top:75%;text-align:center;font:800 clamp(11px,2.4vw,18px)/1 Georgia,serif;letter-spacing:.24em;text-indent:.24em;word-spacing:clamp(74px,9vw,110px);color:rgba(236,200,112,.42);text-shadow:0 -1px 0 rgba(0,0,0,.4)}
 @media (max-height:700px){.felt i{display:none}}
 .felt::after{content:"";box-sizing:border-box;position:absolute;inset:7%;border-radius:50%;border:1px solid rgba(255,255,255,.18)}
-.center{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:8px;width:min(78%,420px);text-align:center;z-index:8;pointer-events:none}
+.center{position:absolute;left:50%;top:var(--cy,58%);transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:8px;width:min(78%,420px);text-align:center;z-index:8;pointer-events:none}
 /* the cards in the middle are always on top: nothing on the table may cover them */
 .center button,.center a,.center .card{pointer-events:auto}
 .board{display:flex;gap:5px;justify-content:center}
@@ -668,6 +668,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-
 /* the dealer stands behind the table: her body lies under it (the rail covers her), her hands on the felt */
 .dealer-her{--dw:min(56vw,var(--dmax,220px),360px);position:absolute;left:50%;top:calc(var(--ft) - var(--dw)*.667 + 3px);width:var(--dw);height:auto;transform:translateX(-50%);pointer-events:none;opacity:0;transition:opacity .5s}
 .dealer-her.on{opacity:1}
+@media (max-width:560px){.room{--cy:55%}}
 .d-front{margin-top:calc(var(--dw)*150/672);filter:drop-shadow(0 5px 5px rgba(0,0,0,.5))}
 @keyframes fly{from{transform:translate(var(--fx),var(--fy)) rotate(-25deg) scale(.5);opacity:0}30%{opacity:1}}
 .flychips{position:absolute;transform:translate(-50%,-50%);z-index:4;pointer-events:none;transition:left .55s cubic-bezier(.4,0,.2,1),top .55s cubic-bezier(.4,0,.2,1),opacity .2s .5s}
