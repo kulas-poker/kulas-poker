@@ -56,6 +56,12 @@ async function installTest(){
   const ctx=await b.newContext({viewport:{width:390,height:844}});await ctx.addInitScript(mock);await ctx.addInitScript(()=>{Object.defineProperty(navigator,'standalone',{get:()=>true})});
   p=await ctx.newPage();await p.goto(base);await p.waitForTimeout(500);
   ok('zainstalowana aplikacja: przycisk ukryty',await p.evaluate(`[...document.querySelectorAll('[data-install]')].every(b=>b.hidden)`));
+  await p.context().close();
+  // right after an update: the phone still has the old app.js, which does not fit the new page → the app downloads itself again
+  const c2=await b.newContext({viewport:{width:390,height:844}});await c2.addInitScript(mock);p=await c2.newPage();let served=0;
+  await p.route('**/app.js*',r=>served++?r.continue():r.fulfill({contentType:'text/javascript',body:"document.getElementById('nieMaTakiego').onclick=()=>{}"}));
+  await p.goto(base);await p.waitForFunction(()=>window.KP_STARTED===true,null,{timeout:8000}).catch(()=>{});await p.waitForTimeout(600);
+  ok('stara kopia kodu w pamięci telefonu: aplikacja sama pobiera nową i startuje',served>1&&await p.evaluate(`window.KP_STARTED===true&&!/Łączenie ze stołem/.test(document.getElementById('center').textContent)`),`pobrań ${served}`);
   await b.close();
 }
 async function run(width,height,label){

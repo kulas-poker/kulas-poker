@@ -86,6 +86,13 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      # every version of the code gets its own address, so a phone cannot mix an old copy with the new page
+      - name: Numer wersji w adresach plików
+        run: |
+          V=${GITHUB_SHA::8}
+          sed -i -E "s#src=\"(intro|shuffle|app)\.js\"#src=\"\1.js?v=$V\"#; s#src=\"boot\.mjs\"#src=\"boot.mjs?v=$V\"#" index.html
+          sed -i -E "s#(logic|config|backend)\.mjs'#\1.mjs?v=$V'#" boot.mjs
+          grep -c "?v=$V" index.html boot.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -1366,3 +1366,5 @@ async function boot(){
 render();
 if(location.hash==='#podglad') startDemo();
 boot();
+
+window.KP_STARTED=true;   // the whole file ran: no need to download it again (see index.html)

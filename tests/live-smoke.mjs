@@ -162,5 +162,8 @@ ok('film startowy jest na stronie', !!film && film.ok && Number(film.headers.get
 
 const page = await fetch(process.env.PAGE_URL).then(r => r.text()).catch(e => String(e));
 ok('strona aplikacji się otwiera', page.includes('Kulas Poker'), process.env.PAGE_URL);
+const ver = page.match(/app\.js\?v=([0-9a-f]{8})/)?.[1];
+const code = ver ? await fetch(process.env.PAGE_URL + 'app.js?v=' + ver).then(r => r.text()).catch(() => '') : '';
+ok('strona i kod gry są z tej samej wersji', !!ver && code.includes('KP_STARTED') && (!process.env.GITHUB_SHA || process.env.GITHUB_SHA.startsWith(ver)), String(ver));
 console.log(results.join('\n')); console.log(`\nNA ŻYWO: ${results.length - failed}/${results.length} OK`);
 process.exit(failed ? 1 : 0);

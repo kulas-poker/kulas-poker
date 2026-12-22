@@ -9,5 +9,6 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin || e.request.headers.has('range')) return;
   if (/\.mp4$/.test(url.pathname)) { e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(r => save(e.request, r)))); return; }
-  e.respondWith(fetch(e.request).then(r => save(e.request, r)).catch(() => caches.match(e.request, { ignoreSearch: true })));
+  // 'no-cache' = always ask the server whether the file changed, so the page and its code are never from two different versions
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => save(e.request, r)).catch(() => caches.match(e.request, { ignoreSearch: true })));
 });

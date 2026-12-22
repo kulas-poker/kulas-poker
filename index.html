@@ -11,6 +11,14 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script>/* Right after an update a phone may still hold an old copy of the code that does not fit the new page.
+   When the app cannot start, its files are downloaded afresh and the page opens once more (at most once a minute). */
+addEventListener('error',e=>{
+  if(window.KP_STARTED) return; const t=e.target, src=(t&&t.src)||e.filename||''; if(src&&src.indexOf(location.origin)!==0) return;
+  let last=0; try{last=+sessionStorage.getItem('kp-heal')||0; if(Date.now()-last<60000) return; sessionStorage.setItem('kp-heal',Date.now())}catch(_){return}
+  const files=[...document.querySelectorAll('script[src]')].map(s=>s.src).concat(['config.mjs','backend.mjs','supabase/functions/_shared/logic.mjs'].map(f=>new URL(f,document.baseURI).href),[location.href.split('#')[0]]);
+  Promise.all(files.map(f=>fetch(f,{cache:'reload'}).catch(()=>{}))).then(()=>location.reload());
+},true);</script>
 <script>/* keep Chrome's install offer so the "Pobierz aplikację" button can open it later */addEventListener('beforeinstallprompt',e=>{window.KP_INSTALL=e});addEventListener('appinstalled',()=>{window.KP_INSTALL=null;window.KP_INSTALLED=true});</script>
 <style>
 :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}
