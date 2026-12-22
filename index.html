@@ -67,18 +67,20 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-
 /* main split: table + chat */
 .main{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
 @media (min-width:860px){.main{flex-direction:row}}
-.room{flex:1;min-height:0;min-width:0;position:relative;overflow-x:clip}
+.room{--ft:26%;flex:1;min-height:0;min-width:0;position:relative;overflow-x:clip}
 
 /* table */
-.felt{--rw:clamp(12px,2.8vw,22px);position:absolute;inset:17% 9% 11%;border-radius:50%;border:var(--rw) solid transparent;
+.felt{--rw:clamp(12px,2.8vw,22px);position:absolute;inset:var(--ft) 9% 11%;border-radius:50%;border:var(--rw) solid transparent;
   background:
     url(img/felt.webp) 0 0/192px padding-box,
     radial-gradient(ellipse at 50% 34%,#2f9a60 0%,#1d7445 52%,#0f4a2a 100%) padding-box,
     radial-gradient(ellipse at 50% 8%,#4a4a4f 0%,#1c1c1f 35%,#09090a 70%,#000 100%) border-box;
   box-shadow:0 0 0 1px #000,0 20px 44px rgba(0,0,0,.65),inset 0 0 0 2px rgba(0,0,0,.6),inset 0 0 44px rgba(0,0,0,.5)}
 .felt::before{content:"";position:absolute;inset:calc(var(--rw) / -2);border-radius:50%;border:1.5px dashed rgba(190,190,195,.38);pointer-events:none}
-.felt::after{content:"KULAS POKER";display:flex;justify-content:center;padding-top:min(9%,5vh);box-sizing:border-box;font:800 clamp(11px,2.6vw,20px)/1 Georgia,serif;letter-spacing:.24em;color:rgba(236,200,112,.5);text-shadow:0 -1px 0 rgba(0,0,0,.4);position:absolute;inset:7%;border-radius:50%;border:1px solid rgba(255,255,255,.18)}
-.center{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:8px;width:min(78%,420px);text-align:center;z-index:8;pointer-events:none}
+.felt i{position:absolute;left:0;right:0;top:73%;text-align:center;font:800 clamp(11px,2.4vw,18px)/1 Georgia,serif;letter-spacing:.24em;text-indent:.24em;color:rgba(236,200,112,.42);text-shadow:0 -1px 0 rgba(0,0,0,.4)}
+@media (max-height:700px){.felt i{display:none}}
+.felt::after{content:"";box-sizing:border-box;position:absolute;inset:7%;border-radius:50%;border:1px solid rgba(255,255,255,.18)}
+.center{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:8px;width:min(78%,420px);text-align:center;z-index:8;pointer-events:none}
 /* the cards in the middle are always on top: nothing on the table may cover them */
 .center button,.center a,.center .card{pointer-events:auto}
 .board{display:flex;gap:5px;justify-content:center}
@@ -661,28 +663,12 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-
 .install-steps .ico{display:inline-flex;vertical-align:-5px;width:22px;height:22px;border-radius:5px;background:rgba(255,255,255,.12);align-items:center;justify-content:center}
 .install-steps .ico svg{width:16px;height:16px}
 .install-note{font-size:13px!important}
-.shuffler{position:absolute;left:50%;top:46%;width:min(96%,400px);height:250px;transform:translate(-50%,-50%);z-index:5;pointer-events:none;transition:opacity .25s,transform .25s}
+.shuffler{position:absolute;left:50%;top:39%;width:min(96%,400px);height:250px;transform:translate(-50%,-50%);z-index:5;pointer-events:none;transition:opacity .25s,transform .25s}
 .shuffler.out{opacity:0;transform:translate(-50%,-70%) scale(.8)}
-/* the dealer stands at the top of the table */
-.dealer-her{--hx:0;--hr:0;--ix:0;--iy:.5;--pa:0deg;position:absolute;left:50%;bottom:calc(100% - 23%);width:clamp(74px,min(27vw,15.5vh),180px);transform:translateX(-50%);z-index:2;pointer-events:none;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))}
-.dealer-her{visibility:hidden}
-.dealer-her svg{display:block;width:100%;height:auto;overflow:visible}
-.dealer-her .d-head{transform:translate(calc(var(--hx)*1px),0) rotate(calc(var(--hr)*.55deg));transform-origin:120px 118px;transition:transform .45s cubic-bezier(.3,.7,.3,1)}
-.dealer-her .d-iris{transform:translate(calc(var(--ix)*1px),calc(var(--iy)*1px));transition:transform .25s ease-out}
-.dealer-her .d-lids{opacity:0}.dealer-her.blink .d-lids{opacity:1}.dealer-her.blink .d-eyes{opacity:0}
-.dealer-her .d-mouth{transform-origin:120px 94px;transition:transform .3s}.dealer-her.smile .d-mouth{transform:scale(1.18,1.22)}
-.dealer-her .d-body{animation:breathe 4.6s ease-in-out infinite;transform-origin:120px 190px}
-.dealer-her .d-armR{transform-origin:190px 172px;transition:transform .35s cubic-bezier(.3,.8,.3,1)}
-.dealer-her .d-armL{transform-origin:50px 172px;transition:transform .35s cubic-bezier(.3,.8,.3,1)}
-.dealer-her.pR .d-armR{transform:translate(12px,-4px) scaleX(-1) rotate(var(--pa))}
-.dealer-her.pL .d-armL{transform:translate(-12px,-4px) scaleX(-1) rotate(var(--pa))}
-.dealer-her.fR .d-armR{animation:flickR .22s ease-out}.dealer-her.fL .d-armL{animation:flickL .22s ease-out}
-.dealer-her.shuf .d-armR{animation:shR .34s ease-in-out infinite alternate}.dealer-her.shuf .d-armL{animation:shR .34s .17s ease-in-out infinite alternate}
-@keyframes breathe{50%{transform:scaleY(1.008)}}
-@keyframes flickR{40%{transform:translate(14px,10px) rotate(-14deg)}}
-@keyframes flickL{40%{transform:translate(-14px,10px) rotate(14deg)}}
-@keyframes shR{from{transform:translateY(0)}to{transform:translateY(5px) rotate(3deg)}}
-@media (prefers-reduced-motion:reduce){.dealer-her *{animation:none!important;transition:none!important}}
+/* the dealer stands behind the table: her body lies under it (the rail covers her), her hands on the felt */
+.dealer-her{--dw:min(56vw,var(--dmax,220px),360px);position:absolute;left:50%;top:calc(var(--ft) - var(--dw)*.565 + 3px);width:var(--dw);height:auto;transform:translateX(-50%);pointer-events:none;opacity:0;transition:opacity .5s}
+.dealer-her.on{opacity:1}
+.d-front{margin-top:calc(var(--dw)*150/672);filter:drop-shadow(0 5px 5px rgba(0,0,0,.5))}
 @keyframes fly{from{transform:translate(var(--fx),var(--fy)) rotate(-25deg) scale(.5);opacity:0}30%{opacity:1}}
 .flychips{position:absolute;transform:translate(-50%,-50%);z-index:4;pointer-events:none;transition:left .55s cubic-bezier(.4,0,.2,1),top .55s cubic-bezier(.4,0,.2,1),opacity .2s .5s}
 @media (prefers-reduced-motion:reduce){.card.deal,.card.fly,.fab.pop,[class*="a-"]{animation:none!important}.flychips{transition:none}}
@@ -725,7 +711,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-
   <div class="main" id="main">
     <aside class="feed" id="feed" aria-live="polite" aria-label="Przebieg rozdania"></aside>
     <main class="room" id="room">
-      <div class="felt"></div>
+      <div class="felt"><i aria-hidden="true">KULAS POKER</i></div>
       <div class="pending" id="pending" hidden></div>
       <div class="center" id="center"><div class="hint">Łączenie ze stołem…</div></div>
       <div id="seats"></div>

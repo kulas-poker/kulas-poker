@@ -116,7 +116,8 @@ async function run(width,height,label){
   ok(pre+'nowe rozdanie startuje',await ev(`viewState().hand.no===${no}+1`));
   ok(pre+'animacja tasowania widoczna',await ev(`!!document.querySelector('.shuffler')`));
   ok(pre+'tasowanie: jeden z 20 układów, obraz nie jest pusty',await ev(`(()=>{const c=document.querySelector('.shuffler');const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=3;i<d.length;i+=40)if(d[i]>200)n++;return +c.dataset.routine>=1&&+c.dataset.routine<=20&&n>20})()`));
-  ok(pre+'krupierka stoi przy stole',await ev(`!!document.querySelector('.dealer-her svg')`));
+  ok(pre+'krupierka stoi za stołem (stół ją zasłania, ręce na suknie)',await ev(`(()=>{const k=[...document.querySelector('#room').children],i=c=>k.findIndex(e=>e.classList.contains(c));return i('d-back')>=0&&i('d-back')<i('felt')&&i('felt')<i('d-front')&&KPDealer.el.getContext('2d').getImageData(336,150,1,1).data[3]===255})()`));
+  ok(pre+'krupierka tasuje',await ev(`/^shuf/.test(KPDealer.pose)`));
   ok(pre+'rozdawanie od gracza po lewej rozdającego, po 1 karcie w 2 kółkach',await ev(`(()=>{const h=viewState().hand,n=h.order.length,seq=dealPlan.seq;
     if(seq[0]!==h.order[(h.order.indexOf(h.dealer)+1)%n]) return false;
     const t=[];for(let c=0;c<2;c++)seq.forEach(id=>t.push(dealDelay(id,c)));return t.every((v,i)=>i===0||v>t[i-1])})()`));

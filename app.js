@@ -302,7 +302,7 @@ function scheduleHl(h){
 function layout(s){
   const players=s.players, N=players.length, myIdx=players.findIndex(p=>p.id===me);
   const room=$('room'), W=Math.max(room.clientWidth,200), H=Math.max(room.clientHeight,200);
-  const rx=Math.min(45, 50-(60/W)*100*0.9), ry=Math.min(41, 48-(60/H)*100);
+  const rx=Math.min(45, 50-(60/W)*100*0.9), ry=Math.min(39, 46-(60/H)*100);
   const pos={};
   players.forEach((p,i)=>{
     // I sit at the bottom, the others go round clockwise; the top of the table belongs to the dealer
@@ -325,6 +325,8 @@ function renderTable(s){
   const phone=innerWidth<=560, full=phone?440:540, few=players.length<=3?40:0;
   $('room').classList.toggle('crowd',players.length>=7);
   $('room').style.setProperty('--ss',Math.max(.6,Math.min(1,(H+few)/full)).toFixed(3));
+  // the dealer stands as tall as the room above the table allows (on a wide screen also over the empty top bar)
+  $('room').style.setProperty('--dmax',Math.round((H*.26+(innerWidth>=1100?34:innerWidth>=800?16:7))/.525)+'px');
   let html='';
   const rev=h&&revealing(h);
   const winIds=new Set(h&&h.result&&!rev?h.result.winners.map(w=>w.id):[]);
@@ -564,7 +566,7 @@ function flyChips(from,to,amount,delay=0){
   setTimeout(()=>{requestAnimationFrame(()=>{el.style.left=to.x+'%';el.style.top=to.y+'%';el.style.opacity='0'})},delay+20);
   setTimeout(()=>el.remove(),delay+900);
 }
-const CENTER={x:50,y:52}, HANDS={x:50,y:21};               // the pot; the dealer's hands
+const CENTER={x:50,y:54}, HANDS={x:50,y:32};               // the pot; the dealer's hands
 function dealLeft(){return dealPlan&&state&&state.hand&&dealPlan.no===state.hand.no?Math.max(0,dealPlan.start+(2*dealPlan.seq.length-1)*DEAL_STEP+520-Date.now()):0}
 // the dealer looks at the player whose turn it is and shows them with her hand; while dealing she watches the cards
 function dealerFollow(s,L){

@@ -8,6 +8,6 @@ const save = (req, r) => { if (r.status === 200) { const copy = r.clone(); cache
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin || e.request.headers.has('range')) return;
-  if (/\.(mp4|mp3)$/.test(url.pathname)) { e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(r => save(e.request, r)))); return; }
+  if (/\.(mp4|mp3)$|\/dealer\/.*\.webp$/.test(url.pathname)) { e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(r => save(e.request, r)))); return; }
   e.respondWith(fetch(e.request).then(r => save(e.request, r)).catch(() => caches.match(e.request, { ignoreSearch: true })));
 });
