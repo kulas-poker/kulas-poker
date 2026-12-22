@@ -251,12 +251,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-
 .tag.hand{color:var(--win)}
 .hole{display:flex;gap:2px;position:absolute;top:-6px;left:calc(50% + 18px)}
 
-.bet{position:absolute;transform:translate(-50%,-50%);z-index:2;display:flex;align-items:flex-end;gap:4px;font-weight:700;font-size:12px;font-variant-numeric:tabular-nums;color:var(--fg)}
-.bet b{background:rgba(6,14,24,.7);border-radius:6px;padding:1px 5px}
-.room.pending-on .bet.mine{opacity:0}
 @media (max-width:560px){.room.pending-on .seat.me .seat-clock{visibility:hidden}}
 /* each player's chips on the felt */
-.pstack{position:absolute;transform:translate(-50%,-50%);z-index:2;pointer-events:none;filter:drop-shadow(0 3px 3px rgba(0,0,0,.45))}
 /* chips I am about to bet */
 .pending{position:absolute;transform:translate(-50%,-50%);z-index:7;display:flex;align-items:center;gap:8px;padding:6px 8px 6px 10px;border-radius:14px;
   background:rgba(6,14,24,.82);border:1.5px dashed var(--brass);box-shadow:0 0 0 3px rgba(217,181,108,.15),0 8px 20px rgba(0,0,0,.45);animation:pendin .2s ease-out}
@@ -429,12 +425,10 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-
 .pc.drop{animation:chipdrop .28s cubic-bezier(.3,.7,.4,1.4) both}
 @keyframes chipdrop{from{transform:translateY(calc(var(--cw)*-1.6));opacity:0}}
 @media (prefers-reduced-motion:reduce){.pc.drop{animation:none}}
-.pile.player{--cw:22px}
 .pot .pile{--cw:26px}
-.bet .pile{--cw:20px}
 .pile.pend{--cw:30px}
 .pile.panel{--cw:28px}
-@media (max-width:560px){.pile.player{--cw:15px}.bet .pile{--cw:15px}.pot .pile{--cw:18px}.pile.pend{--cw:22px}.pile.panel{--cw:22px}}
+@media (max-width:560px){.pot .pile{--cw:20px}.pile.pend{--cw:22px}.pile.panel{--cw:22px}}
 .me-strip .postaw{flex:none;min-height:56px;padding:0 22px;border-radius:14px;font:800 19px/1 var(--f-body);letter-spacing:.04em;text-transform:uppercase;box-shadow:0 3px 0 rgba(0,0,0,.4),0 0 14px rgba(217,181,108,.35)}
 .me-strip .postaw:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.4)}
 @media (max-width:560px){.myturn .me-strip .stackv{display:none}.me-strip .postaw{padding:0 14px;font-size:16px;min-height:52px}.myturn .me-strip .who b{font-size:13px}}

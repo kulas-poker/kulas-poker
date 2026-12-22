@@ -75,27 +75,6 @@ function potPileHtml(amount){
   const cols=[]; chipList(amount).forEach(d=>{let c=cols.find(x=>x[0]===d&&x.length<8); if(!c) cols.push(c=[]); c.push(d)});
   return pileCols(cols.slice(0,7));
 }
-// chips in front of a player this betting round; mine are exactly the chips I put in (in the order I clicked them)
-let placed=null;
-function tableChips(id,h,amount){
-  if(id===me&&placed&&placed.no===h.no&&placed.stage===h.stage){
-    const sum=placed.chips.reduce((a,b)=>a+b,0);
-    if(sum===amount) return placed.chips;
-    if(sum<amount) return placed.chips.concat(chipList(amount-sum));
-  }
-  return chipList(amount);
-}
-// a player's chips: more chips, taller piles; mixed denominations like a real stack in front of a player
-function playerStackHtml(chips){
-  if(!chips) return '';
-  const parts=[]; let rem=chips;
-  for(const d of DENOMS){let c=Math.floor(rem/d); if(d!==5&&c>1) c=Math.max(1,Math.ceil(c*0.6)); for(let i=0;i<c;i++) parts.push(d); rem-=c*d;}
-  const n=Math.max(1,Math.min(15,Math.ceil(chips/100)));
-  const pick=parts.length<=n?parts:Array.from({length:n},(_,i)=>parts[Math.floor(i*parts.length/n)]);
-  const cols=[]; pick.forEach(d=>{const c=cols.find(x=>x[0]===d); if(c) c.push(d); else cols.push([d])});
-  while(cols.length>3){const a=cols.pop(); cols[cols.length-1].push(...a)}
-  return pileCols(cols.map(c=>c.slice().reverse()),'player');
-}
 // the chips I am putting in: exactly the chips I clicked, in order, growing upwards
 function betPileHtml(cls){
   const list=betChips&&betChips.length?betChips:chipList(betAmt);
@@ -333,6 +312,7 @@ function renderTable(s){
     else if(st.folded) tag='pas';
     else if(st.allIn) tag='all-in';
     else if(h.last&&h.last[p.id]) tag=esc(h.last[p.id]);
+    else if(st.bet>0) tag=`ciemne ${st.bet}`;       // chips lie only in the middle, so the plate says who put in how much
     if(p.autoFold&&(!st||st.folded)) tag='⏭ auto-fold';
     if(p.away&&(!st||st.folded)){tag='☕ obserwuje';cls+=' away'}
     if(tag && !tag.startsWith('<')) tag=`<span class="tag">${tag}</span>`;
@@ -357,13 +337,9 @@ function renderTable(s){
       <div class="plate"><div class="nm">${esc(p.name)}</div><div class="ch">${p.chips}</div>${moneyHtml(p)}${(p.buyins||1)>1?`<span class="rbs" title="Dokupienia (każde po 100 zł)"><span class="ri">🔄</span> <span class="rl">dokupienia:</span> <b>${(p.buyins||1)-1}</b></span>`:''}${tag}</div>
       ${hole}
     </div>`;
-    if(p.chips>0) html+=`<div class="pstack" data-for="${esc(p.id)}" style="left:${x}%;top:${y}%">${playerStackHtml(p.chips)}</div>`;
-    if(st&&st.bet>0){
-      html+=`<div class="bet ${isMe?'mine':''}" data-for="${esc(p.id)}" style="left:${bx}%;top:${by}%">${listPile(tableChips(p.id,h,st.bet))}<b>${st.bet}</b></div>`;
-    }
   });
   $('seats').innerHTML=html;
-  placeFelt(L);
+  placeFelt();
 
   let c='';
   if(h){
@@ -385,7 +361,7 @@ function renderTable(s){
     c+= s.players.length<2 ? `<div class="hint">Czekamy na graczy. Wyślij znajomym link do tej strony.</div>` : `<div class="hint">Gotowe do gry. Kliknij „Rozdaj karty”.</div>`;
   }
   $('center').innerHTML=c;
-  if(keepBoardClear()) placeFelt(L);
+  if(keepBoardClear()) placeFelt();
   updatePending();
 }
 // nothing may sit on the cards in the middle: a seat that would touch them (picture, name, clock, cards) moves away
@@ -422,51 +398,23 @@ function keepBoardClear(){
     o.dx=Math.max(R.left-b.left,Math.min(R.right-b.right,o.dx)); if(o.dy) o.dy=Math.max(R.top-b.top,Math.min(R.bottom-b.bottom,o.dy));
     seat.style.left=(parseFloat(seat.style.left)+o.dx/R.width*100)+'%';
     seat.style.top=(parseFloat(seat.style.top)+o.dy/R.height*100)+'%';
-    const st=document.querySelector(`#seats .pstack[data-for="${CSS.escape(seat.dataset.id)}"]`);
-    if(st){st.style.left=seat.style.left;st.style.top=seat.style.top}
     moved=true;
   });
   return moved;
 }
-// put each player's chip stack, and their bet further in, on the felt between the seat and the middle
-function placeFelt(L){
-  const room=$('room'), R=room.getBoundingClientRect(); if(!R.width||!R.height) return;
-  const cx=R.width/2, cy=R.height*CENTER.y/100, minFromCenter=Math.min(R.width,R.height)*0.2;
+// where every player's picture is (chips fly from there to the pot and back); bx/by: a place in front of the player
+function placeFelt(){
+  const R=$('room').getBoundingClientRect(); if(!R.width||!R.height) return;
   feltPos={};
   document.querySelectorAll('#seats .seat[data-id]').forEach(seat=>{
-    const id=seat.dataset.id, av=seat.querySelector('.av'), a=av.getBoundingClientRect();
-    // the seat's area includes cards that stick out of it
-    const b=[seat,seat.querySelector('.hole')].filter(Boolean).map(e=>e.getBoundingClientRect()).reduce((u,r)=>({left:Math.min(u.left,r.left),top:Math.min(u.top,r.top),right:Math.max(u.right,r.right),bottom:Math.max(u.bottom,r.bottom)}));
-    b.width=b.right-b.left; b.height=b.bottom-b.top;
-    const px=a.left-R.left+a.width/2, py=a.top-R.top+a.height/2;
-    let dx=cx-px, dy=cy-py; const len=Math.hypot(dx,dy)||1; dx/=len; dy/=len;
-    // how far the seat (avatar + name plate) reaches towards the middle
-    const bx0=b.left-R.left, by0=b.top-R.top;
-    const reach=Math.max(0,Math.min(
-      dx>1e-3?(bx0+b.width-px)/dx:dx<-1e-3?(bx0-px)/dx:1e9,
-      dy>1e-3?(by0+b.height-py)/dy:dy<-1e-3?(by0-py)/dy:1e9));
-    const ext=el=>{if(!el)return 0;const r=el.getBoundingClientRect();return Math.abs(dx)*r.width/2+Math.abs(dy)*r.height/2};
-    const sel=s=>document.querySelector(`#seats ${s}[data-for="${CSS.escape(id)}"]`);
-    const stack=sel('.pstack'), bet=sel('.bet');
-    const limit=Math.max(0,len-minFromCenter);
-    const dS=Math.min(reach+6+ext(stack), limit);
-    const dB=Math.min(dS+ext(stack)+10+Math.max(ext(bet),22), limit+28);
-    const put=(el,d)=>{const X=(px+dx*d)/R.width*100, Y=(py+dy*d)/R.height*100; if(el){el.style.left=X+'%';el.style.top=Y+'%'} return {x:X,y:Y}};
-    // my own seat sits at the bottom, right under the pot: there is no room between them (the turn clock lives there),
-    // so my pile goes to the right of my picture and my bet to the left of it (where the "Postaw" box appears)
-    if(id===me&&dy<-.8){
-      const wOf=el=>el?el.getBoundingClientRect().width:0, sw=wOf(stack), bw=Math.max(wOf(bet),34);
-      const sx=a.right-R.left+10+sw/2, bxx=a.left-R.left-10-bw/2;
-      if(sx+sw/2<=R.width-4&&bxx-bw/2>=4){
-        const at=(el,x,y)=>{const X=x/R.width*100, Y=y/R.height*100; if(el){el.style.left=X+'%';el.style.top=Y+'%'} return {x:X,y:Y}};
-        const sp=at(stack,sx,py+4), bp=at(bet,bxx,py);
-        feltPos[id]={sx:sp.x, sy:sp.y, bx:bp.x, by:bp.y, ax:px/R.width*100, ay:py/R.height*100};
-        return;
-      }
-    }
-    put(stack,dS); const bp=put(bet,dB);
-    feltPos[id]={sx:(px+dx*dS)/R.width*100, sy:(py+dy*dS)/R.height*100, bx:bp.x, by:bp.y, ax:px/R.width*100, ay:py/R.height*100};
+    const a=seat.querySelector('.av').getBoundingClientRect(), ax=(a.left-R.left+a.width/2)/R.width*100, ay=(a.top-R.top+a.height/2)/R.height*100;
+    feltPos[seat.dataset.id]={ax,ay,bx:ax+(CENTER.x-ax)*.4,by:ay+(CENTER.y-ay)*.4};
   });
+}
+// the middle of the pot on the screen, in % of the table area
+function potPos(){
+  const el=document.querySelector('#center .pot .pile')||document.querySelector('#center .pot'), R=$('room').getBoundingClientRect(); if(!el||!R.width) return CENTER;
+  const a=el.getBoundingClientRect(); return {x:(a.left-R.left+a.width/2)/R.width*100,y:(a.top-R.top+a.height/2)/R.height*100};
 }
 // chips I am about to bet are shown on the table, with a "Postaw" button next to them
 function updatePending(){
@@ -609,14 +557,11 @@ function onStateChange(prev,next){
   let chipSound=0;
   nh.order.forEach(id=>{
     const a=ph.st[id], b=nh.st[id], p=pos(id); if(!a||!b||!p) return;
-    if(b.total>a.total){const delta=b.total-a.total; flyChips({x:p.x,y:p.y},b.bet>0?{x:p.bx,y:p.by}:CENTER,delta); chipSound++}
+    if(b.total>a.total){const delta=b.total-a.total; flyChips({x:p.x,y:p.y},potPos(),delta); chipSound++}      // every bet goes straight to the pot
     if(b.folded&&!a.folded) SFX.fold();
     else if(nh.last&&nh.last[id]==='czeka'&&(!ph.last||ph.last[id]!=='czeka')) SFX.check();
   });
   if(chipSound) SFX.chip(Math.min(4,chipSound+1));
-  // street ended: bets slide into the pot
-  const streetEnded = ph.stage!==nh.stage || (!ph.result&&nh.result);
-  if(streetEnded) nh.order.forEach(id=>{const a=ph.st[id], b=nh.st[id], p=pos(id); const amt=a?a.bet:0; if(p&&amt>0) flyChips({x:p.bx,y:p.by},CENTER,amt,chipSound?350:0)});
   if(nh.board.length>ph.board.length){
     // entries written at the same moment (e.g. who won) stay hidden until the cards are turned over
     const pl=prev.log||[], nl=next.log||[], pos=pl.length?nl.lastIndexOf(pl[pl.length-1]):-1;
@@ -624,9 +569,10 @@ function onStateChange(prev,next){
   }
   const wait=Math.max(0,revealEnd(nh)-Date.now());
   // hand finished: pot goes to the winners
+  const PP=potPos();
   if(!ph.result&&nh.result){
-    nh.result.winners.forEach((w,i)=>{const p=pos(w.id); if(p) flyChips(CENTER,{x:p.x,y:p.y},w.amount,wait+700+i*150)});
-    if(nh.result.refund){const p=pos(nh.result.refund.id); if(p) flyChips(CENTER,{x:p.x,y:p.y},nh.result.refund.amount,wait+300)}
+    nh.result.winners.forEach((w,i)=>{const p=pos(w.id); if(p) flyChips(PP,{x:p.x,y:p.y},w.amount,wait+700+i*150)});
+    if(nh.result.refund){const p=pos(nh.result.refund.id); if(p) flyChips(PP,{x:p.x,y:p.y},nh.result.refund.amount,wait+300)}
     const iWon=nh.result.winners.some(w=>w.id===me), iPlayed=!!nh.st[me];
     setTimeout(()=>{iWon?SFX.win():(iPlayed?SFX.lose():SFX.chip(3))},wait+650);
   }
@@ -867,7 +813,6 @@ document.addEventListener('click',async e=>{
     else if(amt<toCall){toast(`Za mało. Do sprawdzenia: ${toCall}.`);return}
     else if(amt===toCall) type='call';
     else { to=st.bet+amt; if(to<h.currentBet+h.minRaise){toast(`Za małe podbicie. Postaw ${toCall} (call) albo co najmniej ${h.currentBet+h.minRaise-st.bet}.`);return} type='raise'; }
-    if(amt>0) placed={no:h.no,stage:h.stage,chips:tableChips(me,h,st.bet).concat(betChips&&betChips.length?betChips:chipList(Math.min(amt,p.chips)))};
     return doIt('act',{type,amount:to},(ns,now)=>act(ns,me,type,to,now));
   }
   // two moves that are easy to hit by accident ask once more: all-in, and a fold when checking is free

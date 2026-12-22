@@ -78,12 +78,12 @@ async function run(width,height,label){
   // my turn at flop in demo
   ok(pre+'mój ruch po starcie podglądu',await ev('viewState().hand.toAct===me'));
   ok(pre+'zegar przy graczu z ruchem',await ev(`!!document.querySelector('.seat.turn #seatClock')`));
-  ok(pre+'stosy żetonów przy każdym graczu z żetonami',await ev(`viewState().players.filter(p=>p.chips>0).every(p=>!!document.querySelector('#seats .pstack[data-for="'+p.id+'"] .pc'))`));
+  ok(pre+'żetony leżą tylko na środku, w puli',await ev(`document.querySelectorAll('#seats .pc').length===0&&document.querySelectorAll('#center .pot .pc').length>0`));
+  ok(pre+'tabliczki mówią, kto ile dał',await ev(`(()=>{const h=viewState().hand;return viewState().players.filter(p=>h.st[p.id]&&h.st[p.id].bet>0&&!h.st[p.id].folded&&!h.st[p.id].allIn).every(p=>/\\d/.test(document.querySelector('.seat[data-id="'+p.id+'"] .tag')?.textContent||''))})()`));
   await p.waitForTimeout(400);
   ok(pre+'przy moich kartach widać, co mam z kartami na stole',await ev(`(()=>{const h=viewState().hand,el=document.querySelector('#controls .myhand b');return !!el&&el.textContent===handLabel(h.hole[me].concat(visibleBoard(h)))})()`),await ev(`document.querySelector('#controls .myhand')?.textContent`));
   ok(pre+'nic nie zasłania kart na środku stołu',await ev(`(()=>{const cs=[...document.querySelectorAll('#center .board .card')];return cs.length===5&&cs.every(c=>{const r=c.getBoundingClientRect();return [[r.left+3,r.top+3],[r.right-3,r.top+3],[r.left+3,r.bottom-3],[r.right-3,r.bottom-3],[(r.left+r.right)/2,(r.top+r.bottom)/2]].every(([x,y])=>{const e=document.elementFromPoint(x,y);return e&&c.contains(e)})})})()`));
   ok(pre+'żadne miejsce gracza nie wchodzi na karty',await ev(`(()=>{const Z=boardZone();return [...document.querySelectorAll('#seats .seat')].every(s=>{const b=seatBox(s);return b.right<=Z.left+8||b.left>=Z.right-8||b.bottom<=Z.top+8||b.top>=Z.bottom-8})})()`),await ev(`(()=>{const Z=boardZone();return JSON.stringify([...document.querySelectorAll('#seats .seat')].map(s=>{const b=seatBox(s);return [s.dataset.id,Math.round(Math.min(b.right-Z.left,Z.right-b.left,b.bottom-Z.top,Z.bottom-b.top))]}))})()`));
-  ok(pre+'mój stos żetonów nie chowa się pod zegarem ani zdjęciem',await ev(`(()=>{const st=document.querySelector('#seats .pstack[data-for="'+me+'"]');if(!st)return true;const a=st.getBoundingClientRect(),hit=el=>{if(!el)return false;const c=el.getBoundingClientRect();return !(a.right<=c.left||a.left>=c.right||a.bottom<=c.top||a.top>=c.bottom)};return !hit(document.querySelector('.seat.me .av'))&&!hit(document.querySelector('.seat.me .seat-clock'))})()`));
   ok(pre+'żetony zawsze sumują się do kwoty, większa kwota = wyższa kupka',await ev(`(()=>{for(let a=5;a<=6000;a+=5){if(chipList(a).reduce((x,y)=>x+y,0)!==a)return false}return chipList(20).length<chipList(100).length&&chipList(100).length<chipList(500).length&&chipList(500).length<chipList(2000).length})()`));
   ok(pre+'dziennik: czyja kolej i ostatni ruch',await ev(`$('feed').textContent.includes('Twoja kolej')&&$('feed').textContent.includes((viewState().log||[]).slice(-1)[0].slice(0,12))`));
   ok(pre+'stosy bez śmieciowych znaków',await ev(`!$('seats').textContent.includes('">')`));
@@ -104,7 +104,7 @@ async function run(width,height,label){
   ok(pre+'bez żetonów środkowy przycisk wraca na Check/Call',await ev(`['check','call'].includes($('midAct').dataset.a)`));
   await p.click('.tok.d50');await p.click('.tok.d10');await p.click('#midAct');await p.waitForTimeout(150);
   ok(pre+'POSTAW 60 = podbicie do 60',await ev(`viewState().hand.currentBet===60&&viewState().hand.st[me].bet===60`),await ev('JSON.stringify(viewState().hand.st[me])'));
-  ok(pre+'na stole leżą dokładnie moje żetony (50 i 10)',await ev(`[...document.querySelectorAll('#seats .bet.mine .pc')].map(e=>e.className.match(/pc(\\d+)/)[1]).join()==='50,10'`),await ev(`document.querySelector('#seats .bet.mine')?.innerHTML`));
+  ok(pre+'moja stawka idzie prosto do puli na środku',await ev(`document.querySelectorAll('#seats .pc').length===0&&document.querySelector('#center .pot').textContent.includes(viewState().hand.pot)`));
   let r=await botsUntilMe();
   if(r==='me'){await p.click('[data-a="call"],[data-a="check"]');await p.waitForTimeout(100)}
   for(let i=0;i<6&&(r=await botsUntilMe())==='me';i++){await p.click('[data-a="call"],[data-a="check"]');await p.waitForTimeout(100)}
